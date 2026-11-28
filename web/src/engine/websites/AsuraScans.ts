@@ -68,6 +68,6 @@ export default class extends DecoratableMangaScraper {
                 Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
             }
         }), 'article h1');
-        return new Manga(this, provider, CleanPathName(new URL(mangaUrl)), element.textContent.trim());
+        return new Manga(this, provider, CleanPathName(mangaUrl), element.textContent.trim());
     }
 }
