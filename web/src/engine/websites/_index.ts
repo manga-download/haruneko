@@ -135,6 +135,7 @@ export { default as ElderManga } from './ElderManga';
 export { default as ElevenToon } from './ElevenToon';
 export { default as ElfToon } from './ElfToon';
 export { default as ErisScans } from './ErisScans';
+export { default as EShadow } from './EShadow';
 export { default as EskiMangalar } from './EskiMangalar';
 export { default as EternalMangas } from './EternalMangas';
 export { default as EuphoriaScan } from './EuphoriaScan';
