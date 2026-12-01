@@ -542,6 +542,7 @@ export { default as NovelcoolIT } from './NovelcoolIT';
 export { default as NovelcoolRU } from './NovelcoolRU';
 export { default as NoxManga } from './NoxManga';
 export { default as NyxScans } from './NyxScans';
+export { default as Okuscans } from './Okuscans';
 export { default as Okutoon } from './Okutoon';
 export { default as OlympusScanlation } from './OlympusScanlation';
 export { default as OmegaScans } from './OmegaScans';
