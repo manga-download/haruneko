@@ -44,9 +44,9 @@ class DRMprovider {
     private clientPublicKeyBytes: Promise<Uint8Array<ArrayBuffer>>;
 
     constructor() {
-        this.ecKeyPair = window.crypto.subtle.generateKey({ name: 'ECDH', namedCurve: this.CURVE_NAME, }, true, ['deriveBits']);
+        this.ecKeyPair = crypto.subtle.generateKey({ name: 'ECDH', namedCurve: this.CURVE_NAME, }, true, ['deriveBits']);
         this.clientPublicKeyBytes = this.ecKeyPair.then(async (keyPair) => {
-            return new Uint8Array(await window.crypto.subtle.exportKey('raw', keyPair.publicKey));
+            return new Uint8Array(await crypto.subtle.exportKey('raw', keyPair.publicKey));
         });
     }
 
