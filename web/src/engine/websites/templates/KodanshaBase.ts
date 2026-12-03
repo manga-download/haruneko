@@ -1,12 +1,11 @@
 import { GetHexFromBytes } from '../../BufferEncoder';
 import { HashUTF8 } from '../../Crypto';
-import { FetchCSS, FetchJSON } from '../../platform/FetchProvider';
+import { FetchJSON } from '../../platform/FetchProvider';
 import { Chapter, DecoratableMangaScraper, Manga, type MangaPlugin, Page } from '../../providers/MangaPlugin';
 import * as Common from '../decorators/Common';
 import DeScramble from '../../transformers/ImageDescrambler';
 import { XorShift32, type IntegerPRNG } from '../../Random';
 import type { Priority } from '../../taskpool/DeferredTask';
-import * as devalue from 'devalue';
 
 /**
  * Configuration for the API endpoints and headers used for DRM.
@@ -55,17 +54,6 @@ type PageParameters = {
     Seed: number;
     Version: number;
 };
-
-type HydratedAccountData = {
-    pinia: {
-        account: {
-            account: {
-                user_id: number;
-            };
-        };
-    };
-};
-
 class PRNG {
     #random: IntegerPRNG;
     #gridSize: number;
@@ -100,13 +88,13 @@ class PRNG {
 class DRMProvider {
 
     readonly #api: APIConfig;
-    private userId: string | null = null;
+    private userId: number | null = null;
 
     constructor(config: APIConfig) {
         this.#api = config;
     }
 
-    public async FetchAPI<T extends JSONElement>(endpoint: string, parameters: Record<string, string>, init: RequestInit = { method: 'GET' }, secureUrl: boolean = false): Promise<T> {
+    public async FetchAPI<T extends JSONElement>(endpoint: string, parameters: Record<string, string> = {}, init: RequestInit = { method: 'GET' }, secureUrl: boolean = false): Promise<T> {
         return FetchJSON<T>(await this.#CreateRequest(endpoint, init, parameters, secureUrl));
     }
 
@@ -135,7 +123,7 @@ class DRMProvider {
 
         //if needed add user id header. its NOT part of the signature
         if (this.#api.userIdEndpoints?.includes(endpoint.replace(/^\./, '')) && this.#api.userIdHeaderName) {
-            request.headers.set(this.#api.userIdHeaderName, await this.GetUserID());
+            request.headers.set(this.#api.userIdHeaderName, (await this.GetUserID()).toString());
         }
 
         return request;
@@ -157,16 +145,14 @@ class DRMProvider {
     }
 
     // Used by ShonenMagazine, unused for CiaoPlus. Can be overridden by derived classes if needed.
-    public async GetUserID(): Promise<string> {
-        if (this.userId) return this.userId;
-        const [element] = await FetchCSS<HTMLScriptElement>(new Request(new URL('/my', this.#api.baseURL)), '#__NUXT_DATA__');
-        const parsed = <HydratedAccountData>devalue.parse(element.text, {
-            ShallowReactive: (e) => { return e; },
-            Reactive: (e) => { return e; },
-            Ref: (e) => { return e; },
-            EmptyRef: (e) => { return e; },
-        });
-        this.userId = parsed.pinia?.account?.account?.user_id?.toString() ?? '0';
+    public async GetUserID(): Promise<number> {
+        if (this.userId != null && this.userId !== undefined) return this.userId;
+        try {
+            const { account: { user_id } } = await this.FetchAPI<{ account: { user_id: number } }>('./account');
+            this.userId = user_id;
+        } catch {
+            this.userId = 0;
+        }
         return this.userId;
     }
 }
