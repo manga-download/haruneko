@@ -7,7 +7,7 @@ new TestFixture({
         title: 'RawKis'
     },
     container: {
-        url: 'https://rawkis.net/manga/俺だけレベルアップな件-raw-free/',
+        url: 'https://rawkis.top/manga/俺だけレベルアップな件-raw-free/',
         id: mangaID,
         title: '俺だけレベルアップな件',
     },
