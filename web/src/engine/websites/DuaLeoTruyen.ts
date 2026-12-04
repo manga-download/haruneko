@@ -3,7 +3,7 @@ import icon from './DuaLeoTruyen.webp';
 import { FetchHTML, FetchWindowScript } from '../platform/FetchProvider';
 import { type Chapter, DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { GetBytesFromHex, GetBytesFromURLBase64, GetHexFromBytes, GetUTF8FromBytes } from '../BufferEncoder';
+import { GetBytesFromHex, GetBytesFromURLBase64, GetBytesFromUTF8, GetHexFromBytes, GetUTF8FromBytes } from '../BufferEncoder';
 import { XOR } from '../Crypto';
 import { LCG } from '../Random';
 
@@ -32,7 +32,7 @@ type PagesConfig = {
 export default class extends DecoratableMangaScraper {
 
     public constructor() {
-        super('dualeotruyen', 'DuaLeoTruyen', 'https://dualeotruyentj.com', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Media.Manga, Tags.Language.Vietnamese, Tags.Source.Aggregator, Tags.Accessibility.DomainRotation, Tags.Rating.Pornographic);
+        super('dualeotruyen', 'DuaLeoTruyen', 'https://dualeotruyenxm.com', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Media.Manga, Tags.Language.Vietnamese, Tags.Source.Aggregator, Tags.Accessibility.DomainRotation, Tags.Rating.Pornographic);
     }
 
     public override get Icon() {
@@ -57,7 +57,7 @@ export default class extends DecoratableMangaScraper {
             }
         }));
 
-        const cfg = this.ReadConfigFromScript(doc);
+        const cfg = await this.ReadConfigFromScript(doc);
         const { cc, ci, a, t } = cfg;
 
         //2) fetch images element and decrypt urls
@@ -85,6 +85,7 @@ export default class extends DecoratableMangaScraper {
         let result = null;
         const uri = this.UnpackImageToken(img, cfg);
 
+        // now we have a pseudo URL. The last part of the pathname still needs decryption and validation.
         const { k, p } = cfg;
         const secretBytes = GetBytesFromHex(k);
 
@@ -93,46 +94,24 @@ export default class extends DecoratableMangaScraper {
             basename = basename.slice(p.length);
             const payload = GetBytesFromURLBase64(basename);
 
-            const nonce = payload.subarray(0, 9);
-            const cipher = payload.subarray(9, payload.length - 11);
-            const mac = GetHexFromBytes(payload.subarray(payload.length - 11));
+            const nonce = payload.subarray(0, 7);
+            const mac = GetHexFromBytes(payload.subarray(7, 19));
+            const cipher = payload.subarray(19);
+            const xorKey = await this.ComputeXORKey(secretBytes, cipher.length, nonce);
 
-            //hash loop
-            const stream = new Uint8Array(cipher.length);
-            let filled = 0;
-            let counter = 0;
-
-            while (filled < cipher.length) {
-                const material = new Uint8Array(secretBytes.length + 2 + nonce.length);
-                material.set(secretBytes, 0);
-                material[secretBytes.length] = counter >> 8 & 255;
-                material[secretBytes.length + 1] = counter & 255;
-                material.set(nonce, secretBytes.length + 2);
-                counter++;
-
-                // Native Web Crypto SHA-256
-                const hashBuffer = await crypto.subtle.digest('SHA-256', material);
-                const block = new Uint8Array(hashBuffer);
-
-                const count = Math.min(block.length, cipher.length - filled);
-                stream.set(block.subarray(0, count), filled);
-                filled += count;
-            }
-
-            const nameBytes = XOR(cipher, new Uint8Array(stream));
-            const message = new Uint8Array([...nameBytes, ...nonce]);
+            const nameBytes = XOR(cipher, xorKey);
+            const message = new Uint8Array([...nameBytes, ...nonce, ...cipher]);
 
             //HMAC is used to filter decoys (fake pages)
             const key = await crypto.subtle.importKey('raw', secretBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
             const signature = GetHexFromBytes(new Uint8Array(await crypto.subtle.sign('HMAC', key, message)));
 
-            if (mac == signature.substring(0, 22)) {
+            if (mac == signature.substring(0, 24)) {
+                //Real page
                 uri.pathname = uri.pathname.split('/').toSpliced(-1, 1, `${GetUTF8FromBytes(nameBytes)}.${extension}`).join('/');
                 result = uri.href;
-                //console.log(`real page : ${result}`);
-
             } else {
-                //console.log(`Decoy : ${name}`);
+                //Fake page
                 result = null;
             }
 
@@ -141,55 +120,83 @@ export default class extends DecoratableMangaScraper {
         return result;
     }
 
-    private ReadConfigFromScript(doc: HTMLDocument): PagesConfig {
+    /**
+     * Extract and decrypt the config from the chapter page script. The config is used to decrypt the image URLs.
+     */
+    private async ReadConfigFromScript(doc: HTMLDocument): Promise<PagesConfig> {
 
         const scripts = Array.from(doc.querySelectorAll('script')).reverse();
         let configDatascript = null;
         let attributes: string[] = [];
 
         for (const script of scripts) {
-            if (script.attributes.length < 4) {
+            attributes.length = 0;
+            if (script.attributes.length < 5) {
                 continue;
             }
             for (let attr of script.attributes) {
-                if (/^data-[a-z][a-z0-9]{4,6}$/.test(attr.name)) {
+                if (/^data-[a-z][a-z0-9]{5}$/.test(attr.name)) {
                     attributes.push(attr.name);
                 }
             }
-            if (attributes.length === 4) {
+            if (attributes.length === 5) {
                 configDatascript = script;
                 break;
             }
         };
 
         attributes.sort((a, b) => a < b ? 1 : -1);
+
         const raw = attributes.map(attr => configDatascript.getAttribute(attr)).join('');
-
         const decodedRaw = GetBytesFromURLBase64(raw);
-        let state = decodedRaw.at(-1);
-        const buffer = new Uint8Array(decodedRaw.slice(0, -1));
+        const seed2 = decodedRaw.subarray(0, 2);
+        const stream = await this.ComputeXORKey(seed2, decodedRaw.length - 2, GetBytesFromUTF8('cfgA'));
+        const bytes = decodedRaw.subarray(2);
 
-        const rng = LCG(state, 53, 203, 256);
-        buffer.forEach((byte, index) => {
-            buffer[index] = byte ^ rng.next().value;
-        });
-
-        const decryptedCfg = JSON.parse(GetUTF8FromBytes(buffer));
+        const cfg = JSON.parse(GetUTF8FromBytes(XOR(bytes, stream)));
         return {
-            e: decryptedCfg[0], h: decryptedCfg[1], x: decryptedCfg[2], cc: decryptedCfg[3], k: decryptedCfg[4], t: decryptedCfg[5],
-            m: decryptedCfg[6], p: decryptedCfg[7], b: decryptedCfg[8], ci: decryptedCfg[9], c: decryptedCfg[10], a: decryptedCfg[11]
+            x: cfg[0], h: cfg[1], b: cfg[2], k: cfg[3], m: cfg[4], t: cfg[5],
+            e: cfg[6], p: cfg[7], cc: cfg[8], c: cfg[9], a: cfg[10], ci: cfg[11]
         };
     }
 
+    private async ComputeXORKey(seed: Uint8Array, length: number, magic: Uint8Array): Promise<Uint8Array<ArrayBuffer>> {
+        const stream = new Uint8Array(length);
+        let filled = 0;
+        let counter = 0;
+        while (filled < stream.length) {
+            const material = new Uint8Array(seed.length + magic.length + 2);
+            material.set(seed, 0);
+            material.set(magic, seed.length);
+            material[material.length - 2] = counter >>> 8 & 255;
+            material[material.length - 1] = counter & 255;
+            counter++;
+
+            const hashBuffer = await crypto.subtle.digest('SHA-256', material);
+            const block = new Uint8Array(hashBuffer);
+
+            const count = Math.min(block.length, stream.length - filled);
+            stream.set(block.subarray(0, count), filled);
+            filled += count;
+        }
+        return stream;
+    }
+
+    /**
+    Use IMG/canvas attributes to generate an "URL" for the image.
+     */
     private UnpackImageToken(img: HTMLImageElement | HTMLCanvasElement, cfg: PagesConfig): URL {
         const { a: attribute1, b: attribute2, e: attribute3, x: seedMask, m: multiplier, c: increment, h: hosts } = cfg;
         if (img instanceof HTMLCanvasElement) {
-            return this.UnmaskToken(hosts, img.getAttribute('__v7'), seedMask ^ 0xC3, 77, 45, 11, false);
+            return this.UnmaskToken(hosts, img.getAttribute('__v7'), seedMask ^ 0x3B, 83, 59, 13, false);
         }
-        const raw = `${img.getAttribute(attribute1)}${img.getAttribute(attribute2)}${img.getAttribute(attribute3)}`;
-        return this.UnmaskToken(hosts, raw, seedMask, multiplier, increment, 23, true);
+        const raw = `${img.getAttribute(attribute2)}${img.getAttribute(attribute3)}${img.getAttribute(attribute1)}`;
+        return this.UnmaskToken(hosts, raw, seedMask, multiplier, increment, 41, true);
     }
 
+    /**
+    Decrypt image "URL" using LCG and XOR
+     */
     private UnmaskToken(hosts: string[], token: string, seedMask: number, mul: number, add: number, mix: number, seedAtEnd: boolean): URL {
 
         const bytes = GetBytesFromURLBase64(token);
