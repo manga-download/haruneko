@@ -18,6 +18,8 @@
     import { Button, ClickableTile } from 'carbon-components-svelte';
     import BookmarkFilled from 'carbon-icons-svelte/lib/BookmarkFilled.svelte';
     import CloudDownload from 'carbon-icons-svelte/lib/CloudDownload.svelte';
+    import CheckmarkOutline from 'carbon-icons-svelte/lib/CheckmarkOutline.svelte';
+    import { GlobalAnnotationKeys, type AnnotationChangedEventData } from '../../../engine/AnnotationManager';
     import Download from 'carbon-icons-svelte/lib/Download.svelte';
     import EventIncident from 'carbon-icons-svelte/lib/EventIncident.svelte';
     import FolderOpen from 'carbon-icons-svelte/lib/FolderOpen.svelte';
@@ -74,10 +76,19 @@
     HakuNeko.ItemflagManager.EntryFlagEventChannel.Subscribe(
         OnFlagChangedCallback,
     );
+    let downloaded = $state(false);
+    function OnAnnotationChangedCallback(data: AnnotationChangedEventData) {
+        if (data.Category === GlobalAnnotationKeys.Downloaded && item.Checksum.Match(data.Checksum)) {
+            downloaded = data.Value !== undefined;
+        }
+    }
+    HakuNeko.AnnotationManager.AnnotationChangedEventChannel.Subscribe(OnAnnotationChangedCallback);
     onMount(async () => {
+        downloaded = await HakuNeko.AnnotationManager.Get(item.Checksum, GlobalAnnotationKeys.Downloaded) !== undefined;
         flag = await HakuNeko.ItemflagManager.GetItemFlagType(item);
     });
     onDestroy(() => {
+        HakuNeko.AnnotationManager.AnnotationChangedEventChannel.Unsubscribe(OnAnnotationChangedCallback);
         HakuNeko.ItemflagManager.EntryFlagEventChannel.Unsubscribe(
             OnFlagChangedCallback,
         );
@@ -133,7 +144,18 @@
     {onmouseenter}
     {oncontextmenu}
 >
-    {#if !downloadTaskStatus}
+    {#if !downloadTaskStatus && downloaded}
+        <Button
+            size="small"
+            kind="ghost"
+            tooltipPosition="right"
+            tooltipAlignment="end"
+            iconDescription="Downloaded (click to download again)"
+            onclick={() => addDownload(item as StoreableMediaContainer<MediaItem>)}
+        >
+            <CheckmarkOutline fill="var(--cds-support-success)" />
+        </Button>
+    {:else if !downloadTaskStatus}
         <Button
             role="download"
             size="small"

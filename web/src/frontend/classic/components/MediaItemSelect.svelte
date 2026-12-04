@@ -35,6 +35,7 @@
     import { resizeBar } from '../lib/actions';
     import { Key as GlobalKey } from '../../../engine/SettingsGlobal';
     import type { Directory } from '../../../engine/SettingsManager';
+    import { GlobalAnnotationKeys } from '../../../engine/AnnotationManager';
 
     let items: MediaContainer<MediaItem>[] = $state([]);
     let filteredItems: MediaContainer<MediaItem>[] = $state([]);
@@ -296,6 +297,21 @@
         return downloadItems(unvieweditems);
     }
 
+    /**
+     * Enqueues all items that are not annotated as downloaded.
+     *
+     * @param items - The media items to filter and enqueue.
+     */
+    async function downloadNotDownloadedItems(items: MediaContainer<MediaItem>[]) {
+        const missing: MediaContainer<MediaItem>[] = [];
+        for (const item of items) {
+            if (await HakuNeko.AnnotationManager.Get(item.Checksum, GlobalAnnotationKeys.Downloaded) === undefined) {
+                missing.push(item);
+            }
+        }
+        return downloadItems(missing);
+    }
+
     /** Toggles the order in which the filtered items are displayed. */
     function reverseSort() {
         reverseSortOrder = !reverseSortOrder;
@@ -455,6 +471,9 @@
                         <MenuItem on:click={() => downloadItems(selectedItems.toReversed())}>Selecteds ({selectedItems.length})</MenuItem>
                     {/if}
                     <MenuItem
+                        on:click={() => downloadNotDownloadedItems(filteredItems.toReversed())}
+                    >All not downloaded</MenuItem>
+                    <MenuItem
                         on:click={() => downloadUnviewedItems(filteredItems.toReversed())}
                     >All unviewed</MenuItem>
                     <MenuItem on:click={() => downloadItems(filteredItems.toReversed())}>All</MenuItem>
@@ -463,10 +482,10 @@
                 <Button
                     size="small"
                     icon={CloudDownload}
-                    iconDescription="Download all"
-                    onclick={() => downloadUnviewedItems(filteredItems.toReversed())}
+                    iconDescription="Download all items which are not downloaded yet"
+                    onclick={() => downloadNotDownloadedItems(filteredItems.toReversed())}
                 >
-                    Download all unviewed
+                    Download all not downloaded
                 </Button>
             {/if}
         </div>
