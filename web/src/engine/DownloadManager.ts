@@ -3,6 +3,7 @@ import { ObservableArray, type IObservable } from './Observable';
 import type { StoreableMediaContainer, MediaItem } from './providers/MediaPlugin';
 import type { StorageController } from './StorageController';
 import { Delay, SetTimeout } from './BackgroundTimers';
+import { type AnnotationManager, GlobalAnnotationKeys } from './AnnotationManager';
 
 export class DownloadManager {
 
@@ -10,7 +11,7 @@ export class DownloadManager {
     private queue = new ObservableArray<DownloadTask, DownloadManager>([], this);
     private queueTransactionLock = false;
 
-    constructor(private readonly storageController: StorageController) {}
+    constructor(private readonly storageController: StorageController, private readonly annotationManager?: AnnotationManager) {}
 
     public get Queue(): IObservable<DownloadTask[], DownloadManager> {
         return this.queue;
@@ -38,6 +39,7 @@ export class DownloadManager {
             const tasks = containers.distinct()
                 .filter(container => this.queue.Value.none(task => task.Media.IsSameAs(container)))
                 .map(container => new DownloadTask(container, this.storageController));
+            tasks.forEach(task => this.WatchCompletion(task));
             this.queue.Push(...tasks);
         });
         this.Process();
@@ -57,6 +59,17 @@ export class DownloadManager {
                     return true;
                 }
             });
+        });
+    }
+
+    /**
+     * Annotate the media of the given {@link task} as downloaded as soon as the task completes (also after a manual retry).
+     */
+    private WatchCompletion(task: DownloadTask): void {
+        task.Status.Subscribe(status => {
+            if(status === Status.Completed) {
+                this.annotationManager?.Set(Date.now(), task.Media.Checksum, GlobalAnnotationKeys.Downloaded).catch(console.warn);
+            }
         });
     }
 

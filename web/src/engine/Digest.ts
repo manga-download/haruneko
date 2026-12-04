@@ -3,7 +3,7 @@ function DJB2(text: string, seed = 5381): number {
     for (let index = text.length - 1; index > -1; index--) {
         hash = (hash << 5) + hash ^ text.charCodeAt(index);
     }
-    return hash >>> 0
+    return hash >>> 0;
 }
 
 export enum Format {
@@ -56,4 +56,18 @@ export function Hash64(text: string, format = Format.Dec) {
         default:
             throw new RangeError();
     }
+}
+
+/**
+ * Customized 64-Bit checksum based on two DJB2 algorithms with different seeds, formatted as two concatenated base-36 numbers.
+ * Used for {@link MediaChecksum} to identify media independent of website-specific identifiers.
+ */
+export function DJB64(text: string, seed = 5381): string {
+    let high = seed;
+    let low = ~seed;
+    for (let index = 0; index < text.length; index++) {
+        high = (high << 5) + high ^ text.charCodeAt(index);
+        low = (low << 5) + low ^ text.charCodeAt(index);
+    }
+    return (high >>> 0).toString(36) + (low >>> 0).toString(36);
 }
