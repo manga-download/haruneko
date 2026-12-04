@@ -1,6 +1,5 @@
-//import { AnnotationCategoryResourceKey as AC, AnnotationResourceKey as A } from '../i18n/ILocale';
 import { Store, type StorageController } from './StorageController';
-//import { Tag } from './Tags';
+import { Observable } from './Observable';
 import type { MediaChecksum } from './providers/MediaPlugin';
 
 /*
@@ -22,148 +21,172 @@ export class Annotation<C extends string, V extends JSONElement> {
     constructor(public readonly Checksum: MediaChecksum, public readonly Category: C, public readonly Value: V) {}
 }
 
-// ++++++++++++++++++++++++++++++++
-
-//const AnnotationKeys = Record<string, string>;
-
 export enum GlobalAnnotationKeys {
     Bookmark = 'bookmark',
+    /** Media was downloaded completely, value is the timestamp (ms) of the completion */
+    Downloaded = 'downloaded',
 };
 
-const enum FrontendAnnotationKeys {
+export const enum FrontendAnnotationKeys {
     Viewed = 'frontend-classic-viewprogress',
 };
 
-const dbg = new Annotation<FrontendAnnotationKeys, string>(null, FrontendAnnotationKeys.Viewed, 'Meow!');
-//type X = typeof BasicAnnotationKeys | typeof FrontendAnnotationKeys;
-//let dbg: X = FrontendAnnotationKeys.Meow;
-//dbg = BasicAnnotationKeys.Bookmark;
-console.log('Annotation:', dbg.Value);
+/**
+ * The persisted representation of all annotations for a single media, stored with {@link MediaChecksum.Identifier} as key.
+ */
+type AnnotationRecord = {
+    readonly Checksum: { readonly Identifier: string, readonly Title: string },
+    readonly Annotations: Record<string, JSONElement>,
+};
 
-// ++++++++++++++++++++++++++++++++
+export type AnnotationChangedEventData = {
+    readonly Checksum: MediaChecksum;
+    readonly Category: string;
+    /** The new value of the annotation, `undefined` when the annotation was removed */
+    readonly Value: JSONElement | undefined;
+};
 
 export class AnnotationManager {
 
+    /** Occurs whenever an annotation was set or removed */
+    public readonly AnnotationChangedEventChannel = new Observable<AnnotationChangedEventData, this>(null, this);
+
+    /** checksum identifier to category to annotation */
     private readonly lookupAnnotationsByMediaChecksum = new Map<string, Record<string, Annotation<string, JSONElement>>>();
+    /** checksum title to checksum identifier (fallback when a website changed the identifier of a media) */
+    private readonly lookupMediaChecksumByTitle = new Map<string, string>();
+    /** category to checksum identifier to annotation */
     private readonly lookupAnnotationsByCategory = new Map<string, Record<string, Annotation<string, JSONElement>>>();
+
+    private loading: Promise<void>;
+    /** All changes are applied one after another, so concurrent changes of the same media do not overwrite each other */
+    private pending: Promise<void> = Promise.resolve();
 
     constructor(private readonly storage: StorageController) {}
 
-    public async Load() {
-        const dbg = this.storage.LoadPersistent<>(Store.Annotations);
-    }
-
-    /*
-    public GetAnnotations(media: MediaContainer<MediaChild>) {
-        return this.annotations.filter(a => a.Checksum.Match(media.Checksum));
-        //this.storage.LoadPersistent(Store.Annotations)
-    }
-    */
-
-    public async Get<C extends string, V extends JSONElement>(checksum: MediaChecksum, category: C): Promise<V | undefined> {
-        console.log('AnnotationManager::Get', checksum, category);
-        return this.lookupAnnotationsByMediaChecksum.get(checksum.Identifier)?.[category]?.Value as V;
-    }
-
-    public async Set<C extends string, V extends JSONElement>(value: V, checksum: MediaChecksum, category: C): Promise<void> {
-        console.log('AnnotationManager::Set', checksum, category, value);
-        const annotation = new Annotation(checksum, category, value);
-        await this.storage.SavePersistent(annotation.Value, Store.Annotations, checksum.Identifier);
-
-        if(this.lookupAnnotationsByMediaChecksum.has(checksum.Identifier)) {
-            this.lookupAnnotationsByMediaChecksum.get(checksum.Identifier)[category] = annotation;
-        } else {
-            this.lookupAnnotationsByMediaChecksum.set(checksum.Identifier, { [category]: annotation });
-        }
-
-        if(!this.lookupAnnotationsByCategory.has(category)) {
-            this.lookupAnnotationsByCategory.get(category)[checksum.Identifier] = annotation;
-        } else {
-            this.lookupAnnotationsByCategory.set(category, { [checksum.Identifier]: annotation });
-        }
-
-        // TODO: Notify subscribers
-    }
-
-    public async Remove(checksum: MediaChecksum, category: string): Promise<void> {
-        console.log('AnnotationManager::Remove', checksum, category);
-        //const dbg = [];
-        await this.storage.RemovePersistent(Store.Annotations, checksum.Identifier);
-        // TODO: Remove from this.annotations
-    }
-
-    /*
-    private readonly categories: AC[];
-    private readonly annotationCategoryHashes = new Map<number, AC>();
-    private readonly annotationHashes = new Map<number, A>();
-
-    constructor(private readonly storage: StorageController, ...categories: AC[]) {
-        this.categories = categories;
-        let key: keyof (typeof AC & typeof A);
-        for(key in AC) {
-            this.annotationCategoryHashes.set(this.Hash(key), key as AC);
-        }
-        for(key in A) {
-            this.annotationHashes.set(this.Hash(key), key as A);
-        }
-    }
-
-    private SerializeTag(tag: Tag): TagSerialized {
-        return {
-            C: this.Hash(tag.Category),
-            L: this.Hash(tag.Title),
-            D: this.Hash(tag.Description),
-        };
-    }
-
-    private DeserializeTags(tag: TagSerialized): Tag {
-        return new Tag(this.annotationCategoryHashes.get(tag.C), this.annotationHashes.get(tag.L), this.annotationHashes.get(tag.D));
-    }
-
-    private SerializeEntry(entry: IMediaContainer): EntrySerialized {
-        return {
-            I: this.Hash(entry.Identifier),
-            T: this.Hash(entry.Title),
-            Tags: []
-        };
-    }
-
-    private StorageKey(container: IMediaContainer): string {
-        const parts: string[] = [];
-        for(let current = container; current; current = current.Parent) {
-            parts.unshift(current.Identifier);
-        }
-        return parts.join(' :: ');
-    }
-    */
-
     /**
-     * Load the customized tags from persistent storage and apply them to the corresponding entries in the given {@link container}
-     * @param container - The container with the entries to which the stored tags shall be applied
+     * Load all annotations from the persistent storage (once).
+     * Invoked on startup, but may be called any time to ensure the annotations are available.
      */
-    /*
-    public async Load(container: IMediaContainer) {
-        const serialized = await this.storage.LoadPersistent<EntrySerialized[]>(Store.TagManager, this.StorageKey(container)) ?? [];
-        for(const entry of container.Entries as IMediaContainer[]) {
-            const ih = this.Hash(entry.Identifier);
-            const th = this.Hash(entry.Title);
-            const foo = serialized.find(bar => bar.I === ih || bar.T === th);
-            if(foo) {
-                const dbg = foo.Tags.map(this.DeserializeTags);
+    public async Load(): Promise<void> {
+        this.loading ??= this.storage.LoadPersistent<AnnotationRecord[]>(Store.Annotations).then(records => {
+            for(const record of records ?? []) {
+                const checksum = record.Checksum as MediaChecksum;
+                for(const category in record.Annotations) {
+                    this.Register(new Annotation(checksum, category, record.Annotations[category]));
+                }
+            }
+        }).catch(error => {
+            console.warn('Failed to load annotations:', error);
+        });
+        return this.loading;
+    }
+
+    private Register(annotation: Annotation<string, JSONElement>): void {
+        const { Checksum: checksum, Category: category } = annotation;
+        const byMedia = this.lookupAnnotationsByMediaChecksum.get(checksum.Identifier) ?? {};
+        byMedia[category] = annotation;
+        this.lookupAnnotationsByMediaChecksum.set(checksum.Identifier, byMedia);
+        this.lookupMediaChecksumByTitle.set(checksum.Title, checksum.Identifier);
+        const byCategory = this.lookupAnnotationsByCategory.get(category) ?? {};
+        byCategory[checksum.Identifier] = annotation;
+        this.lookupAnnotationsByCategory.set(category, byCategory);
+    }
+
+    private Unregister(identifier: string, category: string): void {
+        const byMedia = this.lookupAnnotationsByMediaChecksum.get(identifier);
+        if(byMedia) {
+            delete byMedia[category];
+            if(Object.keys(byMedia).length === 0) {
+                this.lookupAnnotationsByMediaChecksum.delete(identifier);
             }
         }
+        const byCategory = this.lookupAnnotationsByCategory.get(category);
+        if(byCategory) {
+            delete byCategory[identifier];
+        }
     }
-    */
 
     /**
-     * Save the customized tags from the entries in the given {@link container} into persistent storage.
-     * @param container - The container with the entries for which the tags shall be stored
+     * Find the identifier under which the annotations for the given {@link checksum} are stored.
+     * Falls back to the title checksum, in case a website changed the identifier of the media.
      */
-    /*
-    public async Save(container: IMediaContainer) {
-        const foo = container.Entries?.filter((entry: IMediaContainer) => entry.Tags.some(tag => this.categories.includes(tag.Category)));
-        const bar = foo.map(this.SerializeEntry);
-        await this.storage.SavePersistent(bar, Store.TagManager, this.StorageKey(container));
+    private Resolve(checksum: MediaChecksum): string | undefined {
+        if(this.lookupAnnotationsByMediaChecksum.has(checksum.Identifier)) {
+            return checksum.Identifier;
+        }
+        const identifier = this.lookupMediaChecksumByTitle.get(checksum.Title);
+        return this.lookupAnnotationsByMediaChecksum.has(identifier) ? identifier : undefined;
     }
-    */
+
+    private async Persist(identifier: string): Promise<void> {
+        const annotations = this.lookupAnnotationsByMediaChecksum.get(identifier);
+        if(annotations) {
+            const first = Object.values(annotations)[0];
+            const record: AnnotationRecord = {
+                Checksum: { Identifier: first.Checksum.Identifier, Title: first.Checksum.Title },
+                Annotations: Object.fromEntries(Object.entries(annotations).map(([ category, annotation ]) => [ category, annotation.Value ])),
+            };
+            await this.storage.SavePersistent(record, Store.Annotations, identifier);
+        } else {
+            await this.storage.RemovePersistent(Store.Annotations, identifier);
+        }
+    }
+
+    private Enqueue(change: () => Promise<void>): Promise<void> {
+        const run = this.pending.then(() => this.Load()).then(change);
+        this.pending = run.catch(() => { /* keep the chain alive */ });
+        return run;
+    }
+
+    /** Get all annotations of the media with the given {@link checksum} (Use Case 01) */
+    public async GetAll(checksum: MediaChecksum): Promise<Annotation<string, JSONElement>[]> {
+        await this.Load();
+        const identifier = this.Resolve(checksum);
+        return identifier ? Object.values(this.lookupAnnotationsByMediaChecksum.get(identifier)) : [];
+    }
+
+    /** Get the value of a single annotation, `undefined` when not set */
+    public async Get<C extends string, V extends JSONElement>(checksum: MediaChecksum, category: C): Promise<V | undefined> {
+        await this.Load();
+        const identifier = this.Resolve(checksum);
+        return identifier ? this.lookupAnnotationsByMediaChecksum.get(identifier)?.[category]?.Value as V : undefined;
+    }
+
+    /** Get all annotations of a specific category, regardless of the media (Use Case 02) */
+    public async GetByCategory<C extends string, V extends JSONElement>(category: C): Promise<Annotation<C, V>[]> {
+        await this.Load();
+        return Object.values(this.lookupAnnotationsByCategory.get(category) ?? {}) as Annotation<C, V>[];
+    }
+
+    /** Set (or replace) the annotation of the given {@link category} for the media with the given {@link checksum} */
+    public async Set<C extends string, V extends JSONElement>(value: V, checksum: MediaChecksum, category: C): Promise<void> {
+        return this.Enqueue(async () => {
+            const previous = this.Resolve(checksum);
+            if(previous && previous !== checksum.Identifier) {
+                // The media is known by its title, but its identifier changed => move all annotations to the new identifier
+                for(const annotation of Object.values(this.lookupAnnotationsByMediaChecksum.get(previous))) {
+                    this.Unregister(previous, annotation.Category);
+                    this.Register(new Annotation(checksum, annotation.Category, annotation.Value));
+                }
+                await this.storage.RemovePersistent(Store.Annotations, previous);
+            }
+            this.Register(new Annotation(checksum, category, value));
+            await this.Persist(checksum.Identifier);
+            this.AnnotationChangedEventChannel.Value = { Checksum: checksum, Category: category, Value: value };
+        });
+    }
+
+    /** Remove the annotation of the given {@link category} from the media with the given {@link checksum} */
+    public async Remove(checksum: MediaChecksum, category: string): Promise<void> {
+        return this.Enqueue(async () => {
+            const identifier = this.Resolve(checksum);
+            if(!identifier || !this.lookupAnnotationsByMediaChecksum.get(identifier)?.[category]) {
+                return;
+            }
+            this.Unregister(identifier, category);
+            await this.Persist(identifier);
+            this.AnnotationChangedEventChannel.Value = { Checksum: checksum, Category: category, Value: undefined };
+        });
+    }
 }

@@ -36,13 +36,14 @@ export class HakuNeko {
         this.#annotationManager = new AnnotationManager(this.#storageController);
         this.#bookmarkPlugin = new BookmarkPlugin(this.#storageController, this.#pluginController, new InteractiveFileContentProvider());
         this.#itemflagManager = new ItemflagManager(this.#storageController);
-        this.#downloadManager = new DownloadManager(this.#storageController);
+        this.#downloadManager = new DownloadManager(this.#storageController, this.#annotationManager);
         SetupFetchProvider(this.#featureFlags);
     }
 
     public async Initialze(frontends: IFrontendInfo[]): Promise<void> {
         await CreateBloatGuard().Initialize();
         await this.FeatureFlags.Initialize();
+        await this.#annotationManager.Load();
         await InitGlobalSettings(this.SettingsManager, frontends);
         CreateRemoteProcedureCallManager(this.#settingsManager);
         CreateRemoteProcedureCallContract();
