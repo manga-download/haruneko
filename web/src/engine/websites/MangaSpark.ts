@@ -7,7 +7,7 @@ import { FetchWindowScript } from '../platform/FetchProvider';
 
 @Madara.MangaCSS(/^{origin}\/manga\/[^/]+\/$/, 'div.post-title h1')
 @Madara.MangasMultiPageAJAX()
-@Madara.ChaptersSinglePageAJAXv1()
+@Madara.ChaptersSinglePageAJAXv2()
 @Common.PagesSinglePageCSS('div.reading-content div.no-gaps img')
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
