@@ -9,7 +9,7 @@ import * as Common from './decorators/Common';
 import { DRMProvider } from './YupManga.DRM';
 import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
 
-type ChapterIdentifier = { key: number, page: number };
+type ChapterIdentifier = { key: string, page: number };
 
 AddAntiScrapingDetection(async invoke => {
     return await invoke(`
@@ -50,7 +50,7 @@ export default class extends DecoratableMangaScraper {
                 const elements = new DOMParser().parseFromString(html, 'text/html').querySelectorAll<HTMLAnchorElement>('div.comic-card a');
                 const chapters = [...elements].map(anchor => {
                     const id = JSON.stringify(<ChapterIdentifier>{
-                        key: parseFloat(anchor.dataset['chapter-key']),
+                        key: anchor.dataset['chapterKey'],
                         page: parseInt(anchor.dataset.page, 10),
                     });
                     return new Chapter(this, manga, id, anchor.querySelector<HTMLImageElement>('img').alt.trim());
