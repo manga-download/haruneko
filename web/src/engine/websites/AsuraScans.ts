@@ -1,5 +1,5 @@
-import { FetchWindowScript } from '../platform/FetchProvider';
-import { DecoratableMangaScraper } from '../providers/MangaPlugin';
+import { FetchCSS, FetchWindowScript } from '../platform/FetchProvider';
+import { DecoratableMangaScraper, Manga, type MangaPlugin } from '../providers/MangaPlugin';
 import { Tags } from '../Tags';
 import icon from './AsuraScans.webp';
 import * as Common from './decorators/Common';
@@ -17,10 +17,6 @@ function CleanPathName(uri: URL | HTMLAnchorElement) {
     return uri.pathname.replace(/-[a-f0-9]+$/, '');
 };
 
-@Common.MangaCSS(/^{origin}\/comics\/[^/]+$/, 'article h1', (element, uri) => ({
-    id: CleanPathName(uri),
-    title: element.textContent.trim()
-}))
 @Common.MangasMultiPageCSS<HTMLAnchorElement>('div#series-grid div.series-card div a', Common.PatternLinkGenerator('/browse?page={page}'), 0, anchor => ({
     id: CleanPathName(anchor),
     title: anchor.textContent.trim()
@@ -57,7 +53,21 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async Initialize(): Promise<void> {
-        this.URI.href = await FetchWindowScript<string>(new Request(this.URI), 'window.location.origin');
+        this.URI.href = await FetchWindowScript<string>(new Request(new URL('/comics', this.URI)), 'window.location.origin');
         console.log(`Assigned URL '${this.URI}' to ${this.Title}`);
+    }
+
+    public override ValidateMangaURL(url: string): boolean {
+        return new RegExpSafe(`^${this.URI.origin}/comics/[^/]+$`).test(url);
+    }
+
+    public override async FetchManga(provider: MangaPlugin, url: string): Promise<Manga> {
+        const mangaUrl = new URL(url, this.URI);
+        const [element] = await FetchCSS(new Request(mangaUrl, {
+            headers: {
+                Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            }
+        }), 'article h1');
+        return new Manga(this, provider, CleanPathName(mangaUrl), element.textContent.trim());
     }
 }
