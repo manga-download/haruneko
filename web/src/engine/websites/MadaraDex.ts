@@ -5,7 +5,6 @@ import * as Common from './decorators/Common';
 import { Fetch, FetchWindowScript } from '../platform/FetchProvider';
 import type { Priority } from '../taskpool/DeferredTask';
 import { AddAntiScrapingDetection } from '../platform/AntiScrapingDetection';
-import { RateLimit } from '../taskpool/RateLimit';
 
 AddAntiScrapingDetection(async invoke => invoke(`
     new Promise(async (resolve, reject) => {
@@ -15,7 +14,12 @@ AddAntiScrapingDetection(async invoke => invoke(`
             const response = await fetch(refreshUrl, {
                 credentials: 'include',
                 method: 'POST',
-                body: new URLSearchParams({ action: 'mdx_image_auth_refresh', chapter_claim: claim, chapter_challenge: challenge, 'cf-turnstile-response': token, manual_verification: '0' }),
+                body: new URLSearchParams({ 
+                    action: 'mdx_image_auth_refresh', 
+                    chapter_claim: claim,
+                    chapter_challenge: challenge,
+                    'cf-turnstile-response': token, 
+                    manual_verification: '0' }),
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
                 }
@@ -72,7 +76,6 @@ export default class extends DecoratableMangaScraper {
 
     public constructor() {
         super('madaradex', 'MadaraDex', 'https://madaradex.org', Tags.Media.Manhwa, Tags.Language.English, Tags.Rating.Pornographic, Tags.Source.Aggregator);
-        //this.imageTaskPool.RateLimit = new RateLimit(2, 1);
     }
 
     public override get Icon() {
