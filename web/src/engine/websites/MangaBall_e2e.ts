@@ -6,7 +6,7 @@ new TestFixture({
         title: 'MangaBall'
     },
     container: {
-        url: 'https://mangaball.com/title-detail/68515398702284f83417819d-sss-class-revival-hunter',
+        url: 'https://mangaball.net/title-detail/68515398702284f83417819d-sss-class-revival-hunter',
         id: '68515398702284f83417819d',
         title: 'SSS-Class Revival Hunter',
         timeout: 10_000
