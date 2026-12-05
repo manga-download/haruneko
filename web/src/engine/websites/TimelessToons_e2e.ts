@@ -6,12 +6,12 @@ new TestFixture({
         title: 'Timeless Toons'
     },
     container: {
-        url: 'https://timelesstoons.org/series/office-no-host-sama/',
-        id: '/series/office-no-host-sama/',
+        url: 'https://timelesstoons.net/office-no-host-sama',
+        id: '/office-no-host-sama',
         title: 'Office no Host-sama'
     },
     child: {
-        id: '/chapter/651010b1fab-651131b4b71/',
+        id: '/office-no-host-sama-chapter-1',
         title: 'Chapter 1',
     },
     entry: {

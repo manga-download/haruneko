@@ -1,24 +1,22 @@
 ﻿import { TestFixture } from '../../../test/WebsitesFixture';
 
-const config = {
+new TestFixture({
     plugin: {
         id: 'oremanga',
         title: 'Oremanga'
     },
     container: {
-        url: 'https://www.oremanga.net/series/op/',
-        id: '/series/op/',
+        url: 'https://www.oremanga.net/manga/op',
+        id: 'op',
         title: 'One Piece'
     },
     child: {
-        id: '/one-piece/op-1101/',
-        title: 'ตอนที่ 1101'
+        id: '1101',
+        title: 'Chapter 1101'
     },
     entry: {
         index: 2,
         size: 375_033,
         type: 'image/jpeg'
     }
-};
-
-new TestFixture(config).AssertWebsite();
+}).AssertWebsite();
