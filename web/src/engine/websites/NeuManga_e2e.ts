@@ -6,7 +6,7 @@ new TestFixture( {
         title: 'NeuManga'
     },
     container: {
-        url: 'https://neumanga.id/manga/cultivation-return-on-campus',
+        url: 'https://01.neumanga.id/manga/cultivation-return-on-campus',
         id: '/manga/cultivation-return-on-campus',
         title: 'Cultivation Return on Campus'
     },
@@ -16,7 +16,7 @@ new TestFixture( {
     },
     entry: {
         index: 0,
-        size: 466_110,
+        size: 466_382,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

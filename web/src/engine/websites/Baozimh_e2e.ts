@@ -6,7 +6,7 @@ new TestFixture({
         title: '包子漫書 (baozimh)'
     },
     container: {
-        url: 'https://www.baozimh.com/comic/wotianmingdafanpai-tianmingfanpaiyuanzhuhuizhudongman',
+        url: 'https://tw.baozimh.com/comic/wotianmingdafanpai-tianmingfanpaiyuanzhuhuizhudongman',
         id: '/comic/wotianmingdafanpai-tianmingfanpaiyuanzhuhuizhudongman',
         title: '我！天命大反派（隔週雙更）'
     },

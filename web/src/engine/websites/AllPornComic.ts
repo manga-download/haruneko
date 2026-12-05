@@ -4,9 +4,9 @@ import { DecoratableMangaScraper } from '../providers/MangaPlugin';
 import * as Madara from './decorators/WordPressMadara';
 import * as Common from './decorators/Common';
 
-@Madara.MangaCSS(/^{origin}\/porncomic\/[^/]+\/$/, 'meta[property="og:title"]:not([content*="AllPornComic"])')
-@Madara.MangasMultiPageAJAX()
-@Madara.ChaptersSinglePageCSS()
+@Madara.MangaCSS(/^{origin}\/porncomic\/[^/]+\/$/, 'ol.breadcrumb li:last-of-type')
+@Madara.MangasMultiPageCSS('div[id*="manga-item"] h3.mdr-cg-title a', 0, '/porncomic/page/{page}/')
+@Madara.ChaptersSinglePageCSS(undefined, Common.AnchorInfoExtractor(true))
 @Madara.PagesSinglePageCSS()
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
