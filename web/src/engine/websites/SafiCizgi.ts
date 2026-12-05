@@ -17,6 +17,10 @@ type HydratedManga = {
     slug: string;
 };
 
+type APIMangas = {
+    items: HydratedManga[];
+};
+
 type HydratedChapters = {
     chapters: {
         id: string;
@@ -107,9 +111,8 @@ class PRNG {
     }
 
     // Public method returning the desired tileOrder array
-    public Sequence(scrambledBytes: number[], numCols: number, numRows: number): number[] {
+    public Shuffle(scrambledBytes: number[], numTiles: number): number[] {
         const tileOrder: number[] = [];
-        const numTiles = numCols * numRows;
         let currentByteIndex = 0;
 
         const threshold = () => 0.3 + 0.4 * this.#Next();
@@ -157,8 +160,8 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchMangas(provider: MangaPlugin): Promise<Manga[]> {
-        //const { items } = await FetchJSON<APIMangas>(new Request(new URL(`./pb/api/collections/manga/records?page=1&perPage=1000`, this.apiURL)));
-        //return items.map(({ id, slug, title_turkish: titleTurkish, title_english: titleEnglish }) => new Manga(this, provider, JSON.stringify({ slug, id }), titleTurkish || titleEnglish));
+        const { items } = await FetchJSON<APIMangas>(new Request(new URL(`./pb/api/collections/manga/records?page=1&perPage=1000`, this.apiURL)));
+        return items.map(({ id, slug, title_turkish: titleTurkish, title_english: titleEnglish }) => new Manga(this, provider, JSON.stringify({ slug, id }), titleTurkish || titleEnglish));
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
@@ -226,7 +229,7 @@ export default class extends DecoratableMangaScraper {
 
             return DeScramble(blob, async (image, ctx) => {
                 const scrambledBytes = Array.from(this.XOR(GetBytesFromBase64(r), s).slice(2));
-                const tileOrder = new PRNG(s + 'safi_v8_poly', scrambleChoice).Sequence(scrambledBytes, numCols, numRows);
+                const tileOrder = new PRNG(s + 'safi_v8_poly', scrambleChoice).Shuffle(scrambledBytes, numCols * numRows);
 
                 const tileWidth = Math.floor(image.width / numCols);
                 const tileHeight = Math.floor(image.height / numRows);
@@ -296,9 +299,7 @@ export default class extends DecoratableMangaScraper {
         }));
 
         const heartbeat = this.heartbeats.get(chapterId);
-        if (heartbeat) {
-            heartbeat.lastTime = Date.now();
-        }
+        this.heartbeats.set(chapterId, heartbeat);
     }
 
     private XOR(data: Uint8Array, key: Uint8Array | string): Uint8Array<ArrayBuffer> {
