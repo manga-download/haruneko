@@ -21,7 +21,7 @@ export function AnchorExtractor(anchor: HTMLAnchorElement) {
     };
 }
 export function CleanTitle(title: string): string {
-    return title.replace(/\(Manga\)/i, '').trim().replace(/- RAW/i, '').trim();
+    return title.replace(/\(Manga\)/i, '').replace(/\(raw\)/i, '').trim().replace(/(-|~|\.{3}|―|〜)\s*(MANGA)?\s*RAW/i, '').trim();
 }
 
 type SlugExtractor = (mangaId: string) => string;
