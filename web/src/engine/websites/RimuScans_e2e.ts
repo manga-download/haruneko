@@ -6,17 +6,17 @@ new TestFixture( {
         title: 'RimuScans'
     },
     container: {
-        url: 'https://rimuscan.fr/manga/top-tier-providence',
+        url: 'https://rimu-scans.com/manga/top-tier-providence',
         id: 'top-tier-providence',
         title: 'Top Tier Providence'
     },
     child: {
-        id: 'cmjvpdto90b0x1455jqyq4g0e',
+        id: 'cmujbpetw0uul11id2x61q2x8',
         title: 'Chapitre 1'
     },
     entry: {
-        index: 0,
-        size: 282_827,
+        index: 1,
+        size: 188_732,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

@@ -21,7 +21,7 @@ export function AnchorExtractor(anchor: HTMLAnchorElement) {
     };
 }
 export function CleanTitle(title: string): string {
-    return title.replace(/\(Manga\)/i, '').trim().replace(/- RAW/i, '').trim();
+    return title.replace(/\(Manga\)/i, '').replace(/\(raw\)/i, '').trim().replace(/(-|~|\.{3}|―|〜)\s*(MANGA)?\s*RAW/i, '').trim();
 }
 
 type SlugExtractor = (mangaId: string) => string;
@@ -60,7 +60,7 @@ export class FlatManga extends DecoratableMangaScraper {
             init.body = `page=${page}`;
             const links = await FetchCSS<HTMLAnchorElement>(new Request(uri, init), queryChapters);
             const chapters = links.map(link => new Chapter(this, manga, link.pathname, (link.title.trim() || link.text.trim()).replace(manga.Title, '').trim()));
-            chapterList.isMissingLastItemFrom(chapters) ? chapterList.push(...chapters) : run = false;
+            chapterList.isLastItemDifferentFromNonEmpty(chapters) ? chapterList.push(...chapters) : run = false;
         }
         return chapterList;
     }

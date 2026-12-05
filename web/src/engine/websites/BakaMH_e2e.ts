@@ -1,24 +1,24 @@
 ﻿import { TestFixture } from '../../../test/WebsitesFixture';
 
-const mangaName = encodeURI('秘密教学');
+const mangaName = encodeURI('少年的新星');
 
 new TestFixture({
     plugin: {
         id: 'bakamh',
-        title: 'BakaMH',
+        title: 'MiwuMH',
     },
     container: {
-        url: 'https://bakamh.com/manga/秘密教学/',
-        id: JSON.stringify({ post: '3037', slug: `/manga/${mangaName}/`}),
-        title: '秘密教学',
+        url: 'https://miwumh.com/manhwa/15085/',
+        id: '/manhwa/15085/',
+        title: '少年的新星',
     },
     child: {
-        id: `/manga/${mangaName.toLowerCase()}/c-244/`,
-        title: '第244话 对薇亚坦承',
+        id: `/manhwa/${mangaName.toLowerCase()}/c-360/`,
+        title: '第180话',
     },
     entry: {
-        index: 2,
-        size: 452_647,
+        index: 0,
+        size: 15_021,
         type: 'image/jpeg'
     }
 }).AssertWebsite();
