@@ -1,14 +1,16 @@
+import type * as NodeFS from 'node:fs';
+import type * as NodePath from 'node:path';
 import type { FileSystemProvider } from '../FileSystemProviderCommon';
 import { GetPathLimitForPlatform } from '../FileSystemProviderCommon';
 
 export default class FileSystemProviderNW implements FileSystemProvider {
 
     // NW.js exposes the Node.js modules directly within the page context
-    private get fs(): typeof import('fs') {
+    private get Fs(): typeof NodeFS {
         return globalThis['require']('fs');
     }
 
-    private get path(): typeof import('path') {
+    private get Path(): typeof NodePath {
         return globalThis['require']('path');
     }
 
@@ -27,7 +29,7 @@ export default class FileSystemProviderNW implements FileSystemProvider {
     }
 
     public async JoinPath(...segments: string[]): Promise<string> {
-        return this.path.join(...segments);
+        return this.Path.join(...segments);
     }
 
     public async GetPathLimit(): Promise<number> {
@@ -41,19 +43,19 @@ export default class FileSystemProviderNW implements FileSystemProvider {
     }
 
     public async CreateDirectory(path: string): Promise<void> {
-        await this.fs.promises.mkdir(path, { recursive: true });
+        await this.Fs.promises.mkdir(path, { recursive: true });
     }
 
     public async IsDirectoryWritable(path: string): Promise<boolean> {
         try {
-            await this.fs.promises.access(path, this.fs.constants.W_OK);
-            return (await this.fs.promises.stat(path)).isDirectory();
+            await this.Fs.promises.access(path, this.Fs.constants.W_OK);
+            return (await this.Fs.promises.stat(path)).isDirectory();
         } catch {
             return false;
         }
     }
 
     public async WriteFile(path: string, data: Uint8Array): Promise<void> {
-        await this.fs.promises.writeFile(path, data);
+        await this.Fs.promises.writeFile(path, data);
     }
 }
