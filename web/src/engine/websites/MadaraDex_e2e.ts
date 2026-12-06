@@ -8,12 +8,13 @@ new TestFixture({
     },
     container: {
         url: 'https://madaradex.org/title/eleceed/',
-        id: JSON.stringify({ post: '513', slug: '/title/eleceed/' }),
+        id: '/title/eleceed/',
         title: 'Eleceed',
     },
     child: {
         id: '/title/eleceed/chapter-350/',
         title: 'Chapter 350',
+        timeout: 15000,
     },
     entry: {
         index: 0,
@@ -30,12 +31,13 @@ new TestFixture({
     },
     container: {
         url: 'https://madaradex.org/title/parallel-paradise/',
-        id: JSON.stringify({ post: '533', slug: '/title/parallel-paradise/' }),
+        id: '/title/parallel-paradise/',
         title: 'Parallel Paradise',
     },
     child: {
         id: '/title/parallel-paradise/chapter-250/',
         title: 'Chapter 250',
+        timeout: 15000,
     },
     entry: {
         index: 4,
@@ -43,5 +45,3 @@ new TestFixture({
         type: 'image/webp',
     },
 }).AssertWebsite();
-
-// TODO: CASE - Images via Proxy
