@@ -276,6 +276,7 @@ const translations: VariantResource = { // NOTE: Use defaults for missing transl
   Tags_Language_French: "🇫🇷 法文",
   Tags_Language_German: "🇩🇪 德国",
   Tags_Language_Indonesian: "🇮🇩 印度尼西亚",
+  Tags_Language_Hungarian: '🇭🇺 Hungarian',
   Tags_Language_Italian: "🇮🇹 意大利语",
   Tags_Language_Japanese: "🇯🇵 日本",
   Tags_Language_Korean: "🇰🇷 韩语",
