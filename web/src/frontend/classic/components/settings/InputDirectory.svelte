@@ -5,8 +5,10 @@
     import { GlobalSettings } from '../../stores/Settings.svelte';
     import SettingItem from './SettingItem.svelte';
 
+    import { PickDirectory } from '../../../../engine/platform/FileSystemProvider';
+
     export let setting: Directory;
-    let value: FileSystemDirectoryHandle = setting.Value;
+    let value: string = setting.Value;
 
     onMount(() => {
         setting.Subscribe(OnValueChanged);
@@ -15,14 +17,12 @@
         setting.Unsubscribe(OnValueChanged);
     });
 
-    function OnValueChanged(newValue: FileSystemDirectoryHandle) {
+    function OnValueChanged(newValue: string) {
         value = newValue;
     }
 
     async function SelectFolder() {
-        const directory = await window['showDirectoryPicker']({
-            startIn: value ?? 'documents',
-        });
+        const directory = await PickDirectory(value ?? undefined);
         if (directory) {
             setting.Value = directory;
         }
@@ -36,7 +36,7 @@
     <TextInput
         style="cursor: pointer;"
         readonly
-        value={value?.name}
+        {value}
         on:click={SelectFolder}
     />
 </SettingItem>

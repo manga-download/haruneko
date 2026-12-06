@@ -8,6 +8,7 @@ import { ApplicationWindow } from './ipc/ApplicationWindow';
 import { FetchProvider } from './ipc/FetchProvider';
 import { InitializeMenu } from './Menu';
 import { BloatGuard } from './ipc/BloatGuard';
+import { FileSystemProvider } from './ipc/FileSystemProvider';
 import { RemoteBrowserWindowController } from './ipc/RemoteBrowserWindow';
 import { RPCServer } from '../../src/rpc/Server';
 import { RemoteProcedureCallManager } from './ipc/RemoteProcedureCallManager';
@@ -116,6 +117,7 @@ async function OpenWindow(): Promise<void> {
         new FetchProvider(ipc, win.webContents);
         new RemoteBrowserWindowController(ipc);
         new BloatGuard(ipc, win.webContents);
+        new FileSystemProvider(ipc);
         win.RegisterChannels(ipc);
         await win.loadURL(uri.href).catch(error => console.warn(error));
     } catch(error) {

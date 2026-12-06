@@ -38,6 +38,13 @@ export class IPC {
     Handle(channel: Channels.ApplicationWindow.CloseSplash, callback: () => void): void;
     // BloatGuard
     Handle(channel: Channels.BloatGuard.Initialize, callback: (patterns: string[]) => Promise<void>): void;
+    // FileSystemProvider
+    Handle(channel: Channels.FileSystemProvider.PickDirectory, callback: (startIn?: string) => Promise<string | undefined>): void;
+    Handle(channel: Channels.FileSystemProvider.JoinPath, callback: (segments: string[]) => Promise<string>): void;
+    Handle(channel: Channels.FileSystemProvider.GetPathLimit, callback: () => Promise<number>): void;
+    Handle(channel: Channels.FileSystemProvider.CreateDirectory, callback: (path: string) => Promise<void>): void;
+    Handle(channel: Channels.FileSystemProvider.IsDirectoryWritable, callback: (path: string) => Promise<boolean>): void;
+    Handle(channel: Channels.FileSystemProvider.WriteFile, callback: (path: string, data: Uint8Array) => Promise<void>): void;
     // FetchProvider
     Handle(channel: Channels.FetchProvider.Initialize, callback: (fetchApiSupportedPrefix: string) => void): void;
     Handle(channel: Channels.FetchProvider.GetSessionCookies, callback: (filter: Electron.CookiesGetFilter) => Promise<CookieList>): void;
