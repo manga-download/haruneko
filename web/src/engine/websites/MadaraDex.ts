@@ -2,98 +2,93 @@ import { Tags } from '../Tags';
 import icon from './MadaraDex.webp';
 import { type Chapter, DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { Fetch, FetchCSS, FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
+import { Fetch, FetchCSS, FetchWindowScript } from '../platform/FetchProvider';
 import type { Priority } from '../taskpool/DeferredTask';
 import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
-import { GetBytesFromUTF8, GetURLBase64FromBytes } from '../BufferEncoder';
+import { GetBytesFromBase64, GetBytesFromURLBase64, GetBytesFromUTF8, GetURLBase64FromBytes } from '../BufferEncoder';
+import { DecryptAES } from '../Crypto';
+import { RandomHex } from '../Random';
 
-type AccessResult = {
+type ChapterData = {
     success: boolean;
     data: {
         challenge?: string;
         grant?: string;
-        expireAt?: number;
+        expiresAt?: number;
+        serverTime?: number;
         pages?: Array<Array<string>>;
+        cipher: {
+            revision: string;
+            revisionProof: string;
+            tickets: string[];
+        };
     };
 };
 
-class DRMProvider {
-    public async GenerateChapterKeys() {
-        const keyPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
-        return {
-            publicKey: GetURLBase64FromBytes(new Uint8Array(await crypto.subtle.exportKey('spki', keyPair.publicKey))),
-            privatekey: keyPair.privateKey
-        };
-    }
-}
+type ImagePage = {
+    asset: string;
+    path: string;
+    ticket: string;
+    url: string;
+};
+
+type PageData = {
+    grant: string;
+    id: string;
+    expiresAt: number;
+    serverTime: number;
+    imagePage: ImagePage;
+    revisionProof: string;
+    monotonicStart: number;
+    wallStart: number;
+    privateKey: string;
+};
+
+type ParsedChapterData = {
+    grant: string;
+    id: string;
+    expiresAt: number;
+    serverTime: number;
+    imagePages?: ImagePage[];
+    revisionProof: string;
+    monotonicStart: number;
+    wallStart: number;
+};
 
 AddAntiScrapingDetection(async invoke => invoke(`
     new Promise(async (resolve, reject) => {
-
-        function base64UrlDecode(base64url) {
-          let base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
-  
-          while (base64.length % 4) {
-            base64 += '=';
-          }
-          return atob(base64);
+        if (window.location.hash) {
+            if (window.location.hash.startsWith('#chal|')) {
+                const [ , challenge] = window.location.hash.split('|');
+                RenderCaptcha(challenge) ;
+                return;
+            }         
+            else {
+                document.body.innerHTML = window.location.hash;
+                return resolve(${FetchRedirection.None});
+            }
         }
 
-        async function request(claim, pubKey, challenge = '', token = '') {
-            const { refreshUrl } = window.mdxImageProtection;
-            const response = await fetch('/mdx-reader-access/', {
-                credentials: 'include',
-                method: 'POST',
-                body: new URLSearchParams({ 
-                    chapter_claim: claim,
-                    reader_public_key: pubKey,
-                    chapter_challenge: challenge,
-                    'cf-turnstile-response': token, 
-                    manual_verification: '0' }),
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
-                }
-            })
-            const data = await response.json();
-            return data;
-        }
-
-
-        function RenderCaptcha(sitekey, challenge, claim) {
+        function RenderCaptcha(challenge) {
             document.head.replaceChildren();
             document.body.innerHTML = '<div id="cf-turnstile" style="display: grid; height: 100vh; place-items: center;"></div>';
             const script = document.createElement('script');
             script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
             script.onerror = reject;
             script.onload = () => window.turnstile.render('#cf-turnstile', {
-                action: 'mdx_image_access',
-                sitekey: '0x4AAAAAAGNLR_CpM-A7cc8i',
+                action: window.mdxImageProtection.action,
+                sitekey: window.mdxImageProtection.siteKey,
                 cData: challenge,
                 callback: async token => {
-                    debugger;
-                    await request(claim, challenge, token);
-                    resolve(1);
+                    window.location.hash = token;
+                    resolve(${FetchRedirection.Automatic});
                     setTimeout(() => window.location.reload(), 500);
                 },
-                'before-interactive-callback': () => resolve(2),
+                'before-interactive-callback': () => resolve(${FetchRedirection.Interactive}),
             });
             document.head.appendChild(script);
         }
-
-        document.head.replaceChildren();
-        if (window.location.hash.startsWith('claim|')) {
-            const [ , claim, pubKey] = window.location.hash.split('|');
-
-
-
-            RenderCaptcha(window.mdxImageProtection.sitekey, challenge, ;
-
-            document.body.innerHTML = window.location.hash;
-            return resolve(${FetchRedirection.None});
-        }
-
-
-
+        return resolve(${FetchRedirection.None});
     });
 
 `), /^https:\/\/madaradex\.org\/title\/[^/]+\/[^/]+/);
@@ -104,10 +99,7 @@ AddAntiScrapingDetection(async invoke => invoke(`
     id: anchor.pathname,
     title: anchor.querySelector('span.mdxr-chapter-name').textContent.trim(),
 }))
-
 export default class extends DecoratableMangaScraper {
-
-    private readonly drmProvider = new DRMProvider();
 
     public constructor() {
         super('madaradex', 'MadaraDex', 'https://madaradex.org', Tags.Media.Manhwa, Tags.Language.English, Tags.Rating.Pornographic, Tags.Source.Aggregator);
@@ -121,26 +113,64 @@ export default class extends DecoratableMangaScraper {
         return FetchWindowScript(new Request(this.URI), `cookieStore.set('mdxr_age_v1', '1')`);
     }
 
+    private async GenerateChapterKeys(): Promise<{ publicKey: string, privateKey: string }> {
+        const keyPair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+        return {
+            publicKey: GetURLBase64FromBytes(new Uint8Array(await crypto.subtle.exportKey('spki', keyPair.publicKey))),
+            privateKey: GetURLBase64FromBytes(new Uint8Array(await crypto.subtle.exportKey('pkcs8', keyPair.privateKey)))
+        };
+    }
+
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const { publicKey, privatekey } = await this.drmProvider.GenerateChapterKeys();
+        const { publicKey, privateKey } = await this.GenerateChapterKeys();
 
         const chapterUrl = new URL(chapter.Identifier, this.URI);
         const claimsElements = await FetchCSS(new Request(chapterUrl), 'img[data-mdx-chapter-claim]');
         const claims = [...new Set([...claimsElements].map(img => img.getAttribute('data-mdx-chapter-claim')))];
-        if (claims.length > 1) throw new Error('more than one claim');
 
-        const { data: { challenge, grant, expireAt, pages } } = await FetchWindowScript<AccessResult>(new Request(chapterUrl), `
+        let pagesData = await this.GrantAccess(chapterUrl, claims[0], publicKey);
+        if (!pagesData.success) {
+            const challenge = pagesData.data?.challenge;
+            chapterUrl.hash = `chal|${challenge}`;
+            const token = await FetchWindowScript<string>(new Request(chapterUrl), 'window.location.hash.slice(1)');
+            chapterUrl.hash = '';
+            pagesData = await this.GrantAccess(chapterUrl, claims[0], publicKey, challenge, token);
+        }
+
+        const { grant, id, expiresAt, monotonicStart, serverTime, imagePages, wallStart, revisionProof } = this.ParseGrantData(pagesData);
+        return imagePages.map(imagePage => {
+            const page = new Page<PageData>(this, chapter, new URL(imagePage.url), {
+                Referer: chapterUrl.href,
+                grant,
+                id,
+                expiresAt,
+                imagePage,
+                monotonicStart,
+                serverTime,
+                revisionProof,
+                wallStart,
+                privateKey
+            });
+            return page;
+        });
+    }
+
+    private async GrantAccess(chapterURL: URL, claim: string, publicKey: string, challenge: string = '', token: string = ''): Promise<ChapterData> {
+        // do that in a browser context because cookies & we need the server response body. 403 would trigger an exception
+        return FetchWindowScript<ChapterData>(new Request(chapterURL), `
             new Promise(async (resolve, reject) => {
                 try {
+                    document.head.replaceChildren();
+                    document.body.innerHTML = '';
                     const response = await fetch('/mdx-reader-access/', {
                         method: 'POST', mode: 'same-origin', credentials: 'same-origin', redirect: 'error',
                         cache: 'no-store',
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
                         body: new URLSearchParams({
-                            chapter_claim: '${claims[0]}',
+                            chapter_claim: '${claim}',
                             reader_public_key: '${publicKey}',
-                            chapter_challenge: '',
-                            'cf-turnstile-response': '',
+                            chapter_challenge: '${challenge}',
+                            'cf-turnstile-response': '${token}',
                             manual_verification: '0',
                         }).toString()
                     });
@@ -151,31 +181,89 @@ export default class extends DecoratableMangaScraper {
                 }
             });
         `);
+    };
 
-        if (pages) return [];// TODO : HANDLE PAGES
-
-        chapterUrl.hash = `chal|${challenge}`;
-
-
-
-
-        //const images = await FetchWindowScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), `[...document.querySelectorAll('div.page-break img')].map(img => img.dataset.mdxProtectedSrc ?? img.src);`);
-        //return images.map(src => new Page(this, chapter, new URL(src), { Referer: this.URI.href }));
+    private ParseGrantData(data: ChapterData): ParsedChapterData {
+        const { grant, expiresAt, serverTime, pages: manifest, cipher } = data.data;
+        const canCache = /^[a-f0-9]{32}$/.test(cipher?.revision || '') && /^[A-Za-z0-9_-]{32}$/.test(cipher.revisionProof);
+        const revisionProof = canCache ? cipher.revisionProof : null;
+        const id = typeof grant === 'string' && grant.match(/^\d{10}\.([a-f0-9]{32})\.[A-Za-z0-9_-]{122}\.[A-Za-z0-9_-]{32}$/).at(1);
+        const imagePages = manifest.map((item, index) => {
+            const [path, ticket] = item;
+            const url = new URL(path.replace(/^\/mdx-reader-image\//, '/mdx-reader-cipher/v1/'), this.URI);
+            url.searchParams.set('mdx_asset', canCache ? `${cipher.revision}.${cipher.tickets[index]}` : null);
+            const cacheTicket = canCache ? cipher.tickets[index] : null;
+            const asset = typeof cacheTicket === 'string' && /^[A-Za-z0-9_-]{32}$/.test(cacheTicket) ? `${cipher.revision}.${cacheTicket}` : null;
+            return { path, ticket, asset, url: url.href };
+        });
+        const monotonicStart = performance.now();
+        const wallStart = Date.now();
+        return { grant, id, expiresAt, serverTime, revisionProof, imagePages, monotonicStart, wallStart };
     }
 
-    public override async FetchImage(page: Page, priority: Priority, signal: AbortSignal): Promise<Blob> {
+    public override async FetchImage(page: Page<PageData>, priority: Priority, signal: AbortSignal): Promise<Blob> {
+        const { grant, imagePage: { asset, path }, revisionProof, Referer, privateKey } = page.Parameters;
         return this.imageTaskPool.Add(async () => {
-            const response = await Fetch(new Request(page.Link, {
-                credentials: 'include',
-                signal, headers: {
-                    Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
-                    Referer: page.Parameters.Referer,
-                    'Sec-Fetch-Dest': 'image',
-                    'Sec-Fetch-Mode': 'no-cors',
-                    'Sec-Fetch-Site': 'same-site',
+
+            const imageResponse = await Fetch(new Request(page.Link, {
+                mode: 'same-origin',
+                credentials: 'same-origin',
+                redirect: 'error', signal,
+                headers: {
+                    Referer,
+                    'Sec-Fetch-Dest': 'empty',
+                    'Sec-Fetch-Mode': 'same-origin',
+                    'Sec-Fetch-Site': 'same-origin',
                 }
             }));
-            return response.blob();
+            const encrypted = new Uint8Array(await imageResponse.arrayBuffer());
+
+            const proof = await this.GenerateSignature(privateKey, page.Parameters);
+            const response = await Fetch(new Request(new URL(path, this.URI), {
+                method: asset ? 'POST' : 'GET',
+                signal,
+                headers: {
+                    'X-MDX-Reader-Grant': grant,
+                    'X-MDX-Reader-Proof': proof,
+                    ...asset && {
+                        'X-MDX-Cipher-Asset': asset,
+                        'X-MDX-Cipher-Revision': revisionProof
+                    },
+                    Origin: this.URI.origin,
+                    Referer,
+                    'Sec-Fetch-Dest': 'empty',
+                    'Sec-Fetch-Mode': 'same-origin',
+                    'Sec-Fetch-Site': 'same-origin',
+                }
+            }));
+            const key = GetBytesFromBase64(await response.text());
+            const result = new Uint8Array(await DecryptAES(encrypted.subarray(12), key, { name: 'AES-GCM', iv: encrypted.subarray(0, 12) })).slice(1);
+            return Common.GetTypedData(result.buffer);
         }, priority, signal);
     };
+
+    private async GenerateSignature(privateKeyStr: string, pageData: PageData): Promise<string> {
+        const privateKey = await crypto.subtle.importKey('pkcs8', GetBytesFromURLBase64(privateKeyStr), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+        const { id, serverTime, monotonicStart, wallStart, imagePage: { asset, path, ticket } } = pageData;
+        const timestamp = String(Math.floor(serverTime + Math.max(performance.now() - monotonicStart, Date.now() - wallStart) / 1000));
+        const nonce = RandomHex(24);
+        const payload = [asset ? 'reader-cipher-key-v1' : 'reader-image-v1', id, timestamp, nonce, path];
+        if (asset) payload.push(asset);
+        const raw = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, GetBytesFromUTF8(payload.join('|')));
+        return [timestamp, nonce, ticket, GetURLBase64FromBytes(this.SignatureDer(raw))].join('.');
+    }
+
+    private SignatureDer(bytes: ArrayBuffer): Uint8Array {
+        const raw = new Uint8Array(bytes);
+        if (raw.length !== 64) throw new Error('invalid-signature');
+        const integer = (value) => {
+            let start = 0;
+            while (start < value.length - 1 && value[start] === 0) start++;
+            const part = value.subarray(start);
+            const padding = part[0] & 0x80 ? [0] : [];
+            return [2, part.length + padding.length, ...padding, ...part];
+        };
+        const pair = [...integer(raw.subarray(0, 32)), ...integer(raw.subarray(32))];
+        return new Uint8Array([0x30, pair.length, ...pair]);
+    }
 }
