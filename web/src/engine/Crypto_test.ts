@@ -20,6 +20,33 @@ describe('Hashing', () => {
         const hash = await testee.HashUTF8('MD5', 'hello');
         expect(GetHexFromBytes(hash)).toBe('5d41402abc4b2a76b9719d911017c592');
     });
+
+    it.each([
+        ['MD5', '67b3a93098ee9c36059279af0289cd41'],
+        ['SHA-256', '0f8e37c5c4a02cc49e467bbcba020bed0e0417161306a474ebf4e45a24b5f91c'],
+        ['SHA-512', 'ffb677f755472ea52c2125f84b38119605bad9eb22f22451b7ec0e047a37dc2cb9241d9e4d83fa3e2c4cddfe73487fc3e8c54c1a4c9acff3dbca6c565fb23956'],
+    ] as const)('Should properly hash a string using %s', async (algorithm, expected) => {
+        const bytes = new Uint8Array([0x00, 0x80, 0xff, 0xc3]);
+        expect(GetHexFromBytes(await testee.HashBytes(algorithm, bytes))).toBe(expected);
+    });
+});
+
+describe('CryptoJSAesDecrypt (OpenSSL AES Decrypt with MD5 hashing)', () => {
+    it.each([
+        ['U2FsdGVkX1+A/wIDBAUGB3R/m3poaCa7oCBb+4gwAmy+K5Ph07p3PpfmKlVNiGcd', 'password', 'Hello, CryptoJS!'],
+        ['U2FsdGVkX18xMjM0NTY3OBkgsIqOSxFxiliG3pO9bAwYsFygz9RQ7VSMEDvdQvHH', 'nYTInq9MwR4pWa8yeXtu/2iO3t9nGP65WHpWEvqpEdU=', '{"imgList":["page.jpg"]}'],
+        ['U2FsdGVkX18AAQIDgP/+f5Fo5EHxnZmtJNv1cRH10HRIsQejknLiTUiPH2iAMwkF', 'p\u00e4\u{1f512}', 'Hello \u4e16\u754c\u{1f30d}'],
+    ])('Should decrypt formatted ciphertext', async (ciphertext, password, expected) => {
+        expect(await testee.CryptoJSAesDecrypt(ciphertext, password)).toBe(expected);
+    });
+
+    it('Should reject a wrong password', async () => {
+        await expect(testee.CryptoJSAesDecrypt('U2FsdGVkX1+A/wIDBAUGB3R/m3poaCa7oCBb+4gwAmy+K5Ph07p3PpfmKlVNiGcd', 'wrong password')).rejects.toThrow();
+    });
+
+    it('Should reject invalid base64', async () => {
+        await expect(testee.CryptoJSAesDecrypt('not base64!', 'password')).rejects.toThrow();
+    });
 });
 
 describe('Xor', () => {
