@@ -6,7 +6,7 @@ new TestFixture({
         title: 'Ikiru'
     },
     container: {
-        url: 'https://v1.ikiru.wtf/manga/martial-peak/',
+        url: 'https://v2.ikiru.wtf/manga/martial-peak/',
         id: 'martial-peak',
         title: 'Martial Peak'
     },
