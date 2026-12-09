@@ -310,7 +310,7 @@ export class DRMProvider {
             }
             case 4: {
                 scheme.salt = await HashBytes('SHA-256', this.ConcatBuffers(clientPublicBytes, ephemeralKeyBytes, initializationVector));
-                scheme.infoString += `|${iv}`;
+                scheme.infoString += `|${GetURLBase64FromBytes(initializationVector)}`;
                 break;
             }
             case 5: {
@@ -321,7 +321,7 @@ export class DRMProvider {
                 const hashClient = await HashBytes('SHA-256', clientPublicBytes);
                 const hashServer = await HashBytes('SHA-256', ephemeralKeyBytes);
                 scheme.salt = await HashBytes('SHA-256', this.ConcatBuffers(hashClient, hashServer, initializationVector));
-                scheme.infoString += `|${iv}`;
+                scheme.infoString += `|${GetURLBase64FromBytes(initializationVector)}`;
                 break;
             }
             case 7: {
