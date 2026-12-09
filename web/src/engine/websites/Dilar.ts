@@ -1,12 +1,10 @@
 import { Tags } from '../Tags';
 import icon from './Dilar.webp';
 import { Chapter, DecoratableMangaScraper, Page, Manga, type MangaPlugin } from '../providers/MangaPlugin';
-import { FetchJSON } from '../platform/FetchProvider';
-import * as Common from './decorators/Common';
+import { Fetch, FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
 import { Delay } from '../BackgroundTimers';
-import { GetBytesFromURLBase64, GetBytesFromUTF8, GetHexFromBytes, GetURLBase64FromBytes, GetUTF8FromBytes } from '../BufferEncoder';
+import { DRMProvider, type APIPages, type EncryptedResult } from './Dilar.DRM';
 import type { Priority } from '../taskpool/DeferredTask';
-import { chacha20Poly1305Decrypt } from '../Crypto';
 
 type APIMangas = {
     series: APIManga[];
@@ -28,414 +26,11 @@ type APIChapter = {
     }[];
 };
 
-type ChapterToken = {
-    token: string;
-};
-
-type EncryptedResult = {
-    /** Encryption Version */
-    v: number;
-    /** Extra Parameter */
-    e: number;
-    /** Ephemeral PublicKey (from server) */
-    epk: string;
-    /** Initialization Vector */
-    iv: string;
-    /** Cipher Text */
-    ct: string;
-    /** Tag (for AES-GCM) */
-    tag: string;
-};
-
-type EncryptionScheme = {
-    salt: Uint8Array<ArrayBuffer>;
-    infoString: string;
-    hash: string;
-    deriveNonce: Boolean;
-    aad?: Uint8Array<ArrayBuffer>;
-    chacha: Boolean;
-    gcmsiv: Boolean;
-    aessiv: Boolean;
-    keyBytes: number;
-}
-
-type APIPages = {
-    pages: APIPage[];
-    webp_pages: APIPage[];
-    storage_key: string;
-    media_token: string;
-};
-
-type APIPage = {
-    url: string;
-    s2?: ScrambleParameters
-};
-
-type ScrambleParameters = {
-    /** Columns */
-    c: number;
-    /** Rows */
-    r: number;
-    /** Tile Width */
-    tw: number;
-    /** Tile Height */
-    th: number;
-};
-
-class DRMProvider {
-
-    private CURVE_NAME = 'P-256';
-    private ecKeyPair: Promise<CryptoKeyPair>;
-    private clientPublicKeyBytes: Promise<Uint8Array<ArrayBuffer>>;
-
-    constructor() {
-        this.ecKeyPair = window.crypto.subtle.generateKey({ name: 'ECDH', namedCurve: this.CURVE_NAME, }, true, ['deriveKey', 'deriveBits']);
-        this.clientPublicKeyBytes = this.ecKeyPair.then(async (keyPair) => {
-            return new Uint8Array(await window.crypto.subtle.exportKey('raw', keyPair.publicKey));
-        });
-    }
-
-    /**
-     * Retrieves the base64url-encoded raw client public key to send to the server.
-     */
-    public async GetClientPubB64(): Promise<string> {
-        return GetURLBase64FromBytes(await this.clientPublicKeyBytes);
-    }
-
-    private ToBigEndian16(n: number): Uint8Array {
-        return new Uint8Array([n >> 8 & 0xFF, n & 0xFF]);
-    }
-
-    private LengthPrefixed(bytes: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> {
-        return this.ConcatBuffers(this.ToBigEndian16(bytes.length), bytes);
-    }
-
-    private ToBigEndian32(n: number): Uint8Array {
-        return new Uint8Array([
-            n >>> 24 & 0xff,
-            n >>> 16 & 0xff,
-            n >>> 8 & 0xff,
-            n & 0xff
-        ]);
-    }
-
-    private async SHA(message: Uint8Array<ArrayBuffer>, algorithm: string = 'SHA-256'): Promise<Uint8Array<ArrayBuffer>> {
-        return new Uint8Array(await crypto.subtle.digest(algorithm, message));
-    }
-
-    private async HMAC(keyBytes: Uint8Array<ArrayBuffer>, dataBytes: Uint8Array<ArrayBuffer>, algorithm: string = 'SHA-256'): Promise<Uint8Array<ArrayBuffer>> {
-        const cryptoKey = await window.crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: { name: algorithm } }, false, ['sign']);
-        const signature = await window.crypto.subtle.sign('HMAC', cryptoKey, dataBytes);
-        return new Uint8Array(signature);
-    }
-
-    private async HKDF(ikm: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>, info: Uint8Array<ArrayBuffer>, length: number, algorithm: string = 'SHA-256'): Promise<Uint8Array<ArrayBuffer>> {
-        const keyMaterial = await window.crypto.subtle.importKey('raw', ikm, { name: 'HKDF' }, false, ['deriveBits']);
-        const derivedBits = await window.crypto.subtle.deriveBits(
-            {
-                name: 'HKDF',
-                hash: algorithm,
-                salt: salt,
-                info: info,
-            } as HkdfParams,
-            keyMaterial,
-            length * 8
-        );
-
-        return new Uint8Array(derivedBits);
-    }
-
-    // BufferSourceFromUint8 omitted to preserve original typings and avoid SharedArrayBuffer issues.
-
-    private async AAD(label: string, versionNumber: number, extraData: number, serverPubRaw: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>, ctSize: number): Promise<Uint8Array<ArrayBuffer>> {
-
-        const labelBytes = GetBytesFromUTF8(label);
-        const version = GetBytesFromUTF8(String(versionNumber));
-        const e = GetBytesFromUTF8(String(extraData));
-        const size = this.ToBigEndian32(ctSize);
-
-        const combinedBytes = this.ConcatBuffers(
-            this.ToBigEndian16(labelBytes.length),
-            labelBytes,
-            this.ToBigEndian16(version.length),
-            version,
-            this.ToBigEndian16(e.length),
-            e,
-            this.ToBigEndian16(serverPubRaw.length),
-            serverPubRaw,
-            this.ToBigEndian16(iv.length),
-            iv,
-            this.ToBigEndian16(size.length),
-            size
-        );
-
-        return await this.SHA(combinedBytes);
-    }
-
-    private async ClientKeyedSalt(serverPubRaw: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-        return await this.HMAC(await this.clientPublicKeyBytes, this.ConcatBuffers(
-            this.ToBigEndian16(serverPubRaw.length),
-            serverPubRaw,
-            this.ToBigEndian16(iv.length),
-            iv
-        ), 'SHA-512');
-    }
-
-    private async ServerKeyedSalt(serverPubRaw: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-        const clientPub = await this.clientPublicKeyBytes;
-        return await this.HMAC(serverPubRaw, this.ConcatBuffers(
-            this.ToBigEndian16(clientPub.length),
-            clientPub,
-            this.ToBigEndian16(iv.length),
-            iv
-        ), 'SHA-512');
-    }
-
-    private async IvKeyedSalt(serverPubRaw: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
-        const clientPub = await this.clientPublicKeyBytes;
-        return await this.HMAC(iv, this.ConcatBuffers(
-            this.ToBigEndian16(clientPub.length),
-            clientPub,
-            this.ToBigEndian16(serverPubRaw.length),
-            serverPubRaw
-        ), 'SHA-512');
-    }
-
-    /**
-     * Decrypts the incoming ECIES response payload.
-     */
-    public async Decrypt<T extends JSONElement>(data: EncryptedResult): Promise<T> {
-
-        const { e: extraParameter, v: version, ct: cipherText, epk, iv, tag } = data;
-        const { privateKey } = await this.ecKeyPair;
-
-        const clientPublicBytes = await this.clientPublicKeyBytes;
-        const initializationVector = GetBytesFromURLBase64(iv);
-        const ephemeralKeyBytes = GetBytesFromURLBase64(epk);
-
-        const importedPeerKey = await crypto.subtle.importKey('raw', ephemeralKeyBytes, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-        const sharedSecretBits = await crypto.subtle.deriveBits({ name: 'ECDH', public: importedPeerKey }, privateKey, 256);
-
-        const scheme: EncryptionScheme = {
-            hash: 'SHA-256',
-            deriveNonce: false,
-            salt: undefined,
-            infoString: `dilar.response.ecies.v${version}|${extraParameter}`,
-            chacha: false,
-            gcmsiv: false,
-            aessiv: false,
-            keyBytes: 32
-        };
-
-        switch (version) {
-            case 1: {
-                scheme.salt = this.ConcatBuffers(clientPublicBytes, ephemeralKeyBytes);
-                break;
-            }
-            case 2: {
-                scheme.salt = this.ConcatBuffers(ephemeralKeyBytes, clientPublicBytes);
-                break;
-            }
-            case 3: {
-                scheme.salt = await this.SHA(this.ConcatBuffers(ephemeralKeyBytes, clientPublicBytes));
-                break;
-            }
-            case 4: {
-                scheme.salt = await this.SHA(this.ConcatBuffers(clientPublicBytes, ephemeralKeyBytes, initializationVector));
-                scheme.infoString += `|${iv}`;
-                break;
-            }
-            case 5: {
-                scheme.salt = await this.HMAC(initializationVector, this.ConcatBuffers(ephemeralKeyBytes, clientPublicBytes));
-                break;
-            }
-            case 6: {
-                const hashClient = await this.SHA(clientPublicBytes);
-                const hashServer = await this.SHA(ephemeralKeyBytes);
-                scheme.salt = await this.SHA(this.ConcatBuffers(hashClient, hashServer, initializationVector));
-                scheme.infoString += `|${iv}`;
-                break;
-            }
-            case 7: {
-                scheme.salt = await this.HKDF(initializationVector, ephemeralKeyBytes, GetBytesFromUTF8(`${scheme.infoString}.salt`), 32);
-                break;
-            }
-            case 8: {
-                scheme.salt = await this.SHA(this.ConcatBuffers(
-                    this.LengthPrefixed(clientPublicBytes),
-                    this.LengthPrefixed(ephemeralKeyBytes),
-                    this.LengthPrefixed(initializationVector),
-                ));
-                scheme.infoString += `|${GetHexFromBytes(initializationVector)}`;
-                break;
-            }
-            case 9: {
-                scheme.salt = (await this.HMAC(initializationVector,
-                    this.ConcatBuffers(
-                        this.LengthPrefixed(ephemeralKeyBytes),
-                        this.LengthPrefixed(clientPublicBytes),
-                    ), 'SHA-512')).slice(0, 32);
-                scheme.infoString += `|${GetHexFromBytes(await this.SHA(initializationVector)).slice(0, 16)}`;
-                break;
-            }
-            case 10: {
-                scheme.salt = await this.SHA(this.ConcatBuffers(
-                    this.LengthPrefixed(clientPublicBytes),
-                    this.LengthPrefixed(ephemeralKeyBytes),
-                    this.LengthPrefixed(initializationVector),
-                ), 'SHA-512');
-                scheme.infoString += `|${GetHexFromBytes(await this.SHA(initializationVector, 'SHA-512')).slice(0, 24)}`;
-                scheme.hash = 'SHA-512';
-                break;
-            }
-            case 11: {
-                scheme.salt = await this.HMAC(ephemeralKeyBytes,
-                    this.ConcatBuffers(
-                        this.LengthPrefixed(initializationVector),
-                        this.LengthPrefixed(clientPublicBytes),
-                    ), 'SHA-512');
-                scheme.infoString += `|${GetURLBase64FromBytes(await this.SHA(initializationVector, 'SHA-384')).slice(0, 22)}`;
-                scheme.hash = 'SHA-512';
-                scheme.deriveNonce = true;
-                break;
-            }
-            case 12: {
-
-                scheme.salt = (await this.ClientKeyedSalt(ephemeralKeyBytes, initializationVector)).slice(0, 32);
-                const infoMessage = await this.SHA(this.ConcatBuffers(
-                    this.LengthPrefixed(initializationVector),
-                ));
-
-                scheme.infoString += `|${GetURLBase64FromBytes(infoMessage).slice(0, 22)}`;
-                scheme.hash = 'SHA-384';
-                scheme.deriveNonce = true;
-                scheme.aad = await this.AAD('dilar.response.ecies.v12', version, extraParameter, ephemeralKeyBytes, initializationVector, GetBytesFromURLBase64(cipherText).length);
-                break;
-            }
-            case 13: {
-                scheme.salt = await this.ClientKeyedSalt(ephemeralKeyBytes, initializationVector);
-                scheme.infoString += `|${GetURLBase64FromBytes(await this.SHA(this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector), 'SHA-512')).slice(0, 22)}`;
-                scheme.hash = 'SHA-512';
-                scheme.deriveNonce = true;
-                scheme.aad = await this.AAD('dilar.response.ecies.v13', version, extraParameter, ephemeralKeyBytes, initializationVector, GetBytesFromURLBase64(cipherText).length);
-                scheme.chacha = true;
-                break;
-            }
-            case 14: {
-                scheme.salt = await this.ServerKeyedSalt(ephemeralKeyBytes, initializationVector);
-                scheme.infoString += `|${GetURLBase64FromBytes(await this.SHA(this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector), 'SHA-512')).slice(0, 22)}`;
-                scheme.hash = 'SHA-512';
-                scheme.deriveNonce = true;
-                scheme.aad = await this.AAD('dilar.response.ecies.v14', version, extraParameter, ephemeralKeyBytes, initializationVector, GetBytesFromURLBase64(cipherText).length);
-                scheme.gcmsiv = true;
-                break;
-            }
-            case 15: {
-                scheme.salt = await this.IvKeyedSalt(ephemeralKeyBytes, initializationVector);
-                scheme.infoString += `|${GetURLBase64FromBytes(await this.SHA(this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector, this.ToBigEndian16(ephemeralKeyBytes.length), ephemeralKeyBytes), 'SHA-512')).slice(0, 22)}`;
-                scheme.hash = 'SHA-512';
-                scheme.deriveNonce = true;
-                scheme.aad = await this.AAD('dilar.response.ecies.v15', version, extraParameter, ephemeralKeyBytes, initializationVector, GetBytesFromURLBase64(cipherText).length);
-                scheme.aessiv = true;
-                scheme.keyBytes = 64;
-                break;
-            }
-            default: {
-                throw new Error(`Unknown API decryption version : ${version} !`,);
-            }
-        }
-
-        // 1. Import the shared secret as a base key for HKDF
-        const baseKey = await crypto.subtle.importKey("raw", sharedSecretBits, { name: "HKDF" }, false, ["deriveKey", "deriveBits"]);
-
-        // 2. Derive bits using HKDF
-        const keyLength = scheme.keyBytes ?? 32;
-        const lengthBytes = scheme.deriveNonce ? keyLength + 12 : 32;
-        const derivedBits = await crypto.subtle.deriveBits(
-            {
-                name: "HKDF",
-                hash: scheme.hash, // e.g., "SHA-256"
-                salt: scheme.salt,
-                info: GetBytesFromUTF8(scheme.infoString)
-            },
-            baseKey,
-            lengthBytes * 8 // length in bits
-        );
-
-        // 3. Extract key and nonce from the derived bits
-        const keyBytes = derivedBits.slice(0, keyLength);
-        const nonceBytes = scheme.deriveNonce
-            ? derivedBits.slice(keyLength, keyLength + 12)
-            : initializationVector;
-
-        // NOTE: The following AEAD modes are used by protocol versions 13..15
-        // but are NOT provided by the WebCrypto (SubtleCrypto) standard API.
-        // They must be implemented via external libraries (WASM or JS) or
-        // by using Node native crypto when running in Node environment.
-        //
-        // - ChaCha20-Poly1305 (v13): recommended libsodium-wrappers (WASM) or
-        //   tweetnacl / libsodium for accurate, high-performance implementations.
-        // - AES-GCM-SIV (v14): misuse-resistant AES-GCM variant; consider
-        //   "miscreant" (WASM/JS) or a dedicated AES-GCM-SIV implementation.
-        // - AES-SIV (v15): requires an AES-SIV implementation (e.g. miscreant AesSiv).
-        //
-        // TODO: integrate chosen libraries and call their decrypt functions here.
-        // For now we throw explicit errors to indicate unsupported cipher types.
-        if (scheme.chacha) {
-            const data = chacha20Poly1305Decrypt(new Uint8Array(keyBytes), new Uint8Array(nonceBytes), GetBytesFromURLBase64(cipherText), GetBytesFromURLBase64(tag), scheme.aad);
-            return <T>JSON.parse(GetUTF8FromBytes(data));
-        }
-
-        if (scheme.gcmsiv) {
-            throw new Error('AES-GCM-SIV decryption not implemented in this environment');
-        }
-
-        if (scheme.aessiv) {
-            throw new Error('AES-SIV decryption not implemented in this environment');
-        }
-
-        // 4. Import the derived key for AES-GCM (expects 32 bytes)
-        const cryptoKey = await crypto.subtle.importKey(
-            "raw",
-            keyBytes,
-            { name: "AES-GCM" },
-            false,
-            ["decrypt"]
-        );
-
-        // 5. Set up AES-GCM decryption parameters
-        const decryptParams: AesGcmParams = {
-            name: "AES-GCM",
-            iv: nonceBytes,
-        };
-
-        if (scheme.aad) {
-            decryptParams.additionalData = scheme.aad;
-        }
-
-        const combinedCiphertextAndTag = this.ConcatBuffers(GetBytesFromURLBase64(cipherText), GetBytesFromURLBase64(tag));
-        const decryptedBuffer = await crypto.subtle.decrypt(
-            decryptParams,
-            cryptoKey,
-            combinedCiphertextAndTag
-        );
-        return <T>JSON.parse(GetUTF8FromBytes(decryptedBuffer));
-    }
-
-    // --- Helper Utilities (No Node Buffer dependency) ---
-
-    private ConcatBuffers(...arrays: Uint8Array[]): Uint8Array<ArrayBuffer> {
-        const totalLength = arrays.reduce((sum, arr) => sum + arr.length, 0);
-        const result = new Uint8Array(totalLength);
-        let offset = 0;
-        for (const arr of arrays) {
-            result.set(arr, offset);
-            offset += arr.length;
-        }
-        return result;
-    }
-}
 export default class extends DecoratableMangaScraper {
+    private readonly apiHeaders = {
+        'X-Crypto-Caps': '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17',
+        'X-Client-Form': 'desktop',
+    };
 
     private readonly apiURL = 'https://dilar.tube/api/';
     #drm: DRMProvider = undefined;
@@ -449,7 +44,7 @@ export default class extends DecoratableMangaScraper {
 
     public override async Initialize(): Promise<void> {
         super.Initialize();
-        this.#drm = new DRMProvider();
+        this.#drm = new DRMProvider(this.URI.origin);
     }
 
     public override ValidateMangaURL(url: string): boolean {
@@ -482,31 +77,71 @@ export default class extends DecoratableMangaScraper {
         }, []);
     }
 
-    public override async FetchPages(chapter: Chapter): Promise<Page<ScrambleParameters>[]> {
-        const chapterUrl = new URL(`./chapters/${chapter.Identifier}`, this.apiURL);
-        const { token } = await this.FetchAPI<ChapterToken>(`${chapterUrl.href}/unlock/free`, JSON.stringify({}));
+    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const chapterEndpoint = new URL(`./chapters/${chapter.Identifier}`, this.apiURL);
+        const enrollToken = await this.#drm.GetClientToken(true);
 
-        const response = await this.FetchAPI<EncryptedResult>(chapterUrl.href, undefined, { 'X-Unlock-Free-Chapter': token });
-        const { pages, storage_key, media_token } = await this.#drm.Decrypt<APIPages>(response);
-        return pages.map(({ url, s2 }) => new Page<ScrambleParameters>(this, chapter, new URL(`/uploads/releases/${storage_key}/hq/${url}?t=${encodeURIComponent(media_token)}`, this.URI), { ...s2 }));
+        // This request set an access cookie > fetch in browser
+        const unlockToken = await FetchWindowScript<string>(new Request(this.URI), `
+            new Promise( async(resolve, reject) => {
+
+                try {
+                    const response = await fetch('${chapterEndpoint.href}/unlock/free', {
+                        method: 'POST',
+                        headers: {
+                            'X-Crypto-Caps': '${this.apiHeaders['X-Crypto-Caps']}',
+                            'X-Client-Form': '${this.apiHeaders['X-Client-Form']}',
+                            'X-Client-Token': '${enrollToken}',
+                            'X-DH-Pub': '${await this.#drm.GetClientPubB64()}'
+                        }
+                    });
+
+                    const data = await response.json();
+                    return resolve(data.token);
+
+                } catch (error) {
+                    reject(error);
+                }
+            });
+
+        `);
+
+        const response = await this.FetchAPI<APIPages>(chapterEndpoint.href, undefined, { 'X-Unlock-Free-Chapter': unlockToken });
+        const { media_token, assets_enc } = response;
+        const { pages, storage_key } = assets_enc ? await this.#drm.DecryptAssets(assets_enc, unlockToken, media_token) : response;
+        return pages.map(({ url }) => new Page(this, chapter, new URL(`/uploads/releases/${storage_key}/hq/${url}?t=${encodeURIComponent(media_token)}`, this.URI)), { Referer: this.URI.href });
     }
 
-    public async FetchImage(page: Page<ScrambleParameters>, priority: Priority, signal: AbortSignal): Promise<Blob> {
-        if (page.Parameters.c) throw new Error('Unscrambling no supported, please contact us !');
-        return Common.FetchImageAjax.call(this, page, priority, signal);
-    }
-
-    private async FetchAPI<T extends JSONElement>(endpoint: string, body: string = undefined, parameters: Record<string, string> = undefined): Promise<T> {
+    private async FetchAPI<T extends JSONElement>(endpoint: string, body: string = undefined, parameters: Record<string, string> = undefined, enforceToken: boolean = false): Promise<T> {
+        const token = await this.#drm.GetClientToken(enforceToken);
         const request = new Request(new URL(endpoint, this.apiURL), {
             method: body ? 'POST' : 'GET',
             body,
             headers: {
-                'X-Crypto-Caps': '1,2,3,4,5,6,7,8,9,10,11,12,13,14,15',
-                'X-DH-Pub': await this.#drm.GetClientPubB64()
+                'X-DH-Pub': await this.#drm.GetClientPubB64(),
+                ...token && { 'X-Client-Token': token }
             }
         });
+        //set default fixed parameters
+        Object.entries(this.apiHeaders).forEach(([name, value]) => request.headers.set(name, value));
+        if (body) request.headers.set('Content-Type', 'application/json');
         if (parameters) Object.entries(parameters).forEach(([name, value]) => request.headers.set(name, value));
 
-        return FetchJSON<T>(request);
+        const response = await FetchJSON<T | EncryptedResult>(request);
+        return this.#drm.IsEncryptedResult(response) ? this.#drm.Decrypt<T>(response) : response;
     }
+
+    public override async FetchImage(page: Page, priority: Priority, signal: AbortSignal): Promise<Blob> {
+        return this.imageTaskPool.Add(async () => {
+            return (await Fetch(new Request(page.Link, {
+                credentials: 'include',
+                headers: {
+                    Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+                    Referer: this.URI.href,
+                    'Sec-Fetch-Site': 'same-origin'
+                },
+            }))).blob();
+        }, priority, signal);
+    }
+
 }
