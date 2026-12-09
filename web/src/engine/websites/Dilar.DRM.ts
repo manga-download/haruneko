@@ -1,11 +1,11 @@
-import { gcmsiv, aessiv } from "@noble/ciphers/aes.js";
-import { chacha20poly1305, xchacha20poly1305 } from "@noble/ciphers/chacha.js";
-import { xsalsa20poly1305 } from "@noble/ciphers/salsa.js";
-import { GetBytesFromURLBase64, GetBytesFromUTF8, GetHexFromBytes, GetURLBase64FromBytes, GetUTF8FromBytes } from "../BufferEncoder";
-import { HashBytes } from "../Crypto";
-import { AddAntiScrapingDetection, FetchRedirection } from "../platform/AntiScrapingDetection";
-import { FetchJSON, FetchWindowScript } from "../platform/FetchProvider";
-import { RandomHex } from "../Random";
+import { gcmsiv, aessiv } from '@noble/ciphers/aes.js';
+import { chacha20poly1305, xchacha20poly1305 } from '@noble/ciphers/chacha.js';
+import { xsalsa20poly1305 } from '@noble/ciphers/salsa.js';
+import { GetBytesFromURLBase64, GetBytesFromUTF8, GetHexFromBytes, GetURLBase64FromBytes, GetUTF8FromBytes } from '../BufferEncoder';
+import { HashBytes } from '../Crypto';
+import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
+import { FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
+import { RandomHex } from '../Random';
 
 type EncryptionScheme = {
     salt: Uint8Array<ArrayBuffer>;
@@ -439,15 +439,15 @@ export class DRMProvider {
         }
 
         // 1. Import the shared secret as a base key for HKDF
-        const baseKey = await crypto.subtle.importKey("raw", sharedSecretBits, { name: "HKDF" }, false, ["deriveKey", "deriveBits"]);
+        const baseKey = await crypto.subtle.importKey('raw', sharedSecretBits, { name: 'HKDF' }, false, ['deriveKey', 'deriveBits']);
 
         // 2. Derive bits using HKDF
         const keyLength = scheme.keyBytes;
         const lengthBytes = scheme.deriveNonce ? keyLength + scheme.nonceBytes : keyLength;
         const derivedBits = await crypto.subtle.deriveBits(
             {
-                name: "HKDF",
-                hash: scheme.hash, // e.g., "SHA-256"
+                name: 'HKDF',
+                hash: scheme.hash, // e.g., 'SHA-256'
                 salt: scheme.salt,
                 info: GetBytesFromUTF8(scheme.infoString)
             },
@@ -491,16 +491,16 @@ export class DRMProvider {
 
         // 4. Import the derived key for AES-GCM (expects 32 bytes)
         const cryptoKey = await crypto.subtle.importKey(
-            "raw",
+            'raw',
             keyBytes,
-            { name: "AES-GCM" },
+            { name: 'AES-GCM' },
             false,
-            ["decrypt"]
+            ['decrypt']
         );
 
         // 5. Set up AES-GCM decryption parameters
         const decryptParams: AesGcmParams = {
-            name: "AES-GCM",
+            name: 'AES-GCM',
             iv: nonceBytes,
         };
 
