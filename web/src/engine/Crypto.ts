@@ -6,7 +6,7 @@ type AesParams = AesCtrParams | AesCbcParams | AesGcmParams;
  * Decode the bytes from the given {@link text} (UTF8-based) and calculate its checksum for the provided {@link algorithm}.
  * Do not use if text is converted from an arbitrary byte array : bytes may not match UTF8 !
  */
-export async function HashUTF8(algorithm: 'MD5' | 'SHA-256' | 'SHA-512' | 'SHA-384', text: string): Promise<Uint8Array<ArrayBuffer>> {
+export async function HashUTF8(algorithm: 'MD5' | 'SHA-256' | 'SHA-384' | 'SHA-512', text: string): Promise<Uint8Array<ArrayBuffer>> {
     return await HashBytes(algorithm, GetBytesFromUTF8(text));
 }
 
