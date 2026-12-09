@@ -95,6 +95,7 @@ export const Tags = {
         English: new Tag(TC.Tags_Language, T.Tags_Language_English),
         French: new Tag(TC.Tags_Language, T.Tags_Language_French),
         German: new Tag(TC.Tags_Language, T.Tags_Language_German),
+        Hungarian: new Tag(TC.Tags_Language, T.Tags_Language_Hungarian),
         Indonesian: new Tag(TC.Tags_Language, T.Tags_Language_Indonesian),
         Italian: new Tag(TC.Tags_Language, T.Tags_Language_Italian),
         Japanese: new Tag(TC.Tags_Language, T.Tags_Language_Japanese),

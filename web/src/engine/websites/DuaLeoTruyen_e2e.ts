@@ -16,7 +16,7 @@ new TestFixture({
     },
     entry: {
         index: 45,
-        size: 204_590,
+        size: 358_899,
         type: 'image/webp'
     }
 }).AssertWebsite();

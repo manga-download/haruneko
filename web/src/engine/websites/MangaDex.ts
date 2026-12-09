@@ -64,7 +64,7 @@ const chapterLanguageMap = new Map([
     ['fr', [Tags.Language.French]],
     ['he', []],
     ['hi', []],
-    ['hu', []],
+    ['hu', [Tags.Language.Hungarian]],
     ['id', [Tags.Language.Indonesian]],
     ['it', [Tags.Language.Italian]],
     ['ja', [Tags.Language.Japanese]],

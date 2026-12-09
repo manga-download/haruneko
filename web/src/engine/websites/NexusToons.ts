@@ -5,6 +5,8 @@ import { type MangaPlugin, Manga, Chapter, Page, DecoratableMangaScraper } from 
 import * as Common from './decorators/Common';
 import { GetBytesFromBase64, GetUTF8FromBytes } from '../BufferEncoder';
 import { HashUTF8 } from '../Crypto';
+import { Exception } from '../Error';
+import { WebsiteResourceKey as R } from '../../i18n/ILocale';
 
 type APICryptedData = {
     d: string;
@@ -23,7 +25,7 @@ type EncryptionKeys = {
 type APIManga = {
     title: string;
     slug: string;
-    chapters: APIChapter[];
+    chapters?: APIChapter[];
 };
 
 type APIChapter = {
@@ -38,7 +40,7 @@ type APIMangas = {
 
 type APIPages = {
     pageToken: string;
-    pages: {
+    pages?: {
         imageUrl?: string;
         pageNumber: number;
     }[];
@@ -85,11 +87,12 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
         const { chapters } = await this.FetchAPI<APIManga>(`./manga/${manga.Identifier}`);
-        return chapters.map(({ id, number, title }) => new Chapter(this, manga, `${id}`, [number, title ?? ''].join(' ').trim()));
+        return chapters.map(({ id, number, title }) => new Chapter(this, manga, `${id}`, [number, title].joinTitleSegments()));
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
         const { pages, pageToken } = await this.FetchAPI<APIPages>(`./chapter/${chapter.Identifier}`);
+        if (!pages) throw new Exception(R.Plugin_Common_Chapter_UnavailableError);
         return pages.map(({ imageUrl }, index) => new Page(this, chapter, new URL(imageUrl || `./p/${pageToken}/${index}`, this.apiURL)));
     }
 

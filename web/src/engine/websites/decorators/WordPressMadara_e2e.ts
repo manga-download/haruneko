@@ -119,4 +119,3 @@ import '../YaoiScan_e2e';
 import '../YuriOnline_e2e';
 import '../YuriVerso_e2e';
 import '../ZinMangaNet_e2e';
-import '../ZinManga_e2e';
