@@ -1,14 +1,11 @@
 import { Tags } from '../Tags';
 import icon from './YomuComics.webp';
-import { RandomText } from '../Random';
-import { HashUTF8 } from '../Crypto';
-import { GetBytesFromBase64, GetBytesFromUTF8, GetUTF8FromBytes } from '../BufferEncoder';
 import { FetchJSON, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import { Chapter, DecoratableMangaScraper, Manga, type MangaPlugin, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 
 type APIMangas = {
-    garimpo?: string;
+    garimpo: APIManga[];
 };
 
 type APIManga = {
@@ -42,14 +39,17 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchMangas(provider: MangaPlugin): Promise<Manga[]> {
-        const result = await FetchJSON<APIMangas>(new Request(new URL('./library?page=1&limit=99999&sort=popular&type=all', this.apiURL)));
-        const value = result.garimpo ?? Object.entries(result).find(([_, val]) => typeof val === 'string' && val.startsWith('U2FsdGVkX1'))?.[1];
-        const mangas = <APIManga[]>JSON.parse(await this.OpenSSLDecrypt(value, 'yomu_trolling_scrapers_v1'));
-        return mangas.map(({ slug, title }) => new Manga(this, provider, slug, title));
+        const { garimpo } = await FetchJSON<APIMangas>(new Request(new URL('./library-proxy?page=1&limit=99999&sort=popular&type=all', this.apiURL), {
+            headers: {
+                'x-yomu-client': 'true',
+                Referer: new URL('/biblioteca', this.URI).href
+            }
+        }));
+        return garimpo.map(({ slug, title }) => new Manga(this, provider, slug, title));
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        const eventName = RandomText(Math.random() * 8 + 8);
+        const eventName = crypto.randomUUID();
 
         const chapters = await FetchWindowPreloadScript<JSONChapters>(new Request(new URL(`./obra/${manga.Identifier}`, this.URI)), `
             JSON.parse = new Proxy(JSON.parse, {
@@ -73,54 +73,5 @@ export default class extends DecoratableMangaScraper {
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
         const { chapter: { content } } = await FetchJSON<APIPages>(new Request(new URL(`./chapters?id=${chapter.Identifier}`, this.apiURL)));
         return content.map(image => new Page(this, chapter, new URL(image, this.URI)));
-    }
-
-    private async OpenSSLDecrypt(cipherText: string, password: string): Promise<string> {
-        const ctBytes = GetBytesFromBase64(cipherText);
-
-        // CryptoJS format: 'Salted__' (8 bytes) + salt (8 bytes) + ciphertext
-        const saltBytes = ctBytes.slice(8, 16);
-        const cipherTextBytes = ctBytes.slice(16);
-
-        const passwordBytes = GetBytesFromUTF8(password);
-        const { key, iv } = await this.GenerateKeyAndIV(32, 16, saltBytes, passwordBytes);
-
-        // Import key for subtle.crypto AES-CBC
-        const cryptoKey = await crypto.subtle.importKey('raw', key, { name: 'AES-CBC' }, false, ['decrypt']);
-
-        // Decrypt using Web Crypto API
-        const decryptedBuffer = await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv }, cryptoKey, cipherTextBytes);
-
-        return GetUTF8FromBytes(decryptedBuffer);
-    }
-
-    // CryptoJS OpenSSL EVP_BytesToKey derivation (using MD5)
-    private async GenerateKeyAndIV(keyLen: number, ivLen: number, salt: Uint8Array, passwordBytes: Uint8Array): Promise<{ key: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer> }> {
-        let d = new Uint8Array(0);
-        let aki: Uint8Array[] = [];
-        let iCurrentLength = 0;
-
-        while (iCurrentLength < keyLen + ivLen) {
-            const conc = new Uint8Array(d.length + passwordBytes.length + salt.length);
-            conc.set(d, 0);
-            conc.set(passwordBytes, d.length);
-            conc.set(salt, d.length + passwordBytes.length);
-
-            d = await HashUTF8('MD5', GetUTF8FromBytes(conc));
-            aki.push(d);
-            iCurrentLength += d.length;
-        }
-
-        let keyiv = new Uint8Array(iCurrentLength);
-        let pos = 0;
-        for (let chunk of aki) {
-            keyiv.set(chunk, pos);
-            pos += chunk.length;
-        }
-
-        return {
-            key: keyiv.slice(0, keyLen),
-            iv: keyiv.slice(keyLen, keyLen + ivLen)
-        };
     }
 }

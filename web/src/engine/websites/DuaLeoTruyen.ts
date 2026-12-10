@@ -4,7 +4,7 @@ import { FetchHTML, FetchWindowScript } from '../platform/FetchProvider';
 import { type Chapter, DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { GetBytesFromHex, GetBytesFromURLBase64, GetBytesFromUTF8, GetHexFromBytes, GetUTF8FromBytes } from '../BufferEncoder';
-import { XOR } from '../Crypto';
+import { HashBytes, XOR } from '../Crypto';
 import { LCG } from '../Random';
 
 type PagesConfig = {
@@ -172,8 +172,7 @@ export default class extends DecoratableMangaScraper {
             material[material.length - 1] = counter & 255;
             counter++;
 
-            const hashBuffer = await crypto.subtle.digest('SHA-256', material);
-            const block = new Uint8Array(hashBuffer);
+            const block = await HashBytes('SHA-256', material);
 
             const count = Math.min(block.length, stream.length - filled);
             stream.set(block.subarray(0, count), filled);

@@ -1,16 +1,23 @@
-import { GetBytesFromUTF8 } from './BufferEncoder';
+import { GetBytesFromBase64, GetBytesFromUTF8, GetUTF8FromBytes } from './BufferEncoder';
 
 type AesParams = AesCtrParams | AesCbcParams | AesGcmParams;
 
 /**
  * Decode the bytes from the given {@link text} (UTF8-based) and calculate its checksum for the provided {@link algorithm}.
+ * Do not use if text is converted from an arbitrary byte array : bytes may not match UTF8 !
  */
 export async function HashUTF8(algorithm: 'MD5' | 'SHA-256' | 'SHA-512', text: string): Promise<Uint8Array<ArrayBuffer>> {
-    const bytes = GetBytesFromUTF8(text);
+    return await HashBytes(algorithm, GetBytesFromUTF8(text));
+}
+
+/**
+ * Decode the bytes from the given {@link buffer} and calculate its checksum for the provided {@link algorithm}.
+ */
+export async function HashBytes(algorithm: 'MD5' | 'SHA-256' | 'SHA-512', buffer: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
     if (algorithm === 'MD5') {
-        return MD5(bytes);
+        return MD5(buffer);
     } else {
-        return new Uint8Array(await crypto.subtle.digest(algorithm, bytes));
+        return new Uint8Array(await crypto.subtle.digest(algorithm, buffer));
     }
 }
 
@@ -32,6 +39,63 @@ export function XOR(bytes: Uint8Array, key: Uint8Array): Uint8Array<ArrayBuffer>
 export async function DecryptAES(encrypted: BufferSource, keyData: BufferSource, algorithm: AesParams): Promise<ArrayBuffer> {
     const key = await crypto.subtle.importKey('raw', keyData, algorithm.name, false, ['decrypt']);
     return crypto.subtle.decrypt(algorithm, key, encrypted);
+}
+
+/**
+ * CryptoJS implementation of OpenSSL AES decryption. It uses MD5 for hashing.
+ * @param b64ciphertext - the message to decrypt, in base64 format
+ * @param password - the key to use for decryption, in UTF-8 format
+ */
+export async function CryptoJSAesDecrypt(b64ciphertext: string, password: string) {
+    const ctBytes = GetBytesFromBase64(b64ciphertext);
+
+    // CryptoJS format: 'Salted__' (8 bytes) + salt (8 bytes) + ciphertext
+    const saltBytes = ctBytes.slice(8, 16);
+    const cipherTextBytes = ctBytes.slice(16);
+
+    const passwordBytes = GetBytesFromUTF8(password);
+    const { key, iv } = await EVPBytesToKey(32, 16, saltBytes, passwordBytes);
+
+    return GetUTF8FromBytes(await DecryptAES(cipherTextBytes, key, { name: 'AES-CBC', iv: iv }));
+}
+
+/**
+ * Standard implementation of OpenSSL's EVP_BytesToKey key derivation function
+ * CryptoJS use MD5 as the default hashing algorithm, but the standard can use others (SHA-256, SHA-512).
+ * @param keyLen - key length in bytes
+ * @param ivLen - initialization vector length in bytes
+ * @param salt - the salt bytes
+ * @param passwordBytes - the password bytes
+ * @param hashAlg - hash algorithm to use (default: MD5)
+ */
+async function EVPBytesToKey(keyLen: number, ivLen: number, salt: Uint8Array, passwordBytes: Uint8Array, hashAlg: 'MD5' | 'SHA-256' | 'SHA-512' = 'MD5'): Promise<{ key: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer> }> {
+    let d = new Uint8Array(0);
+
+    let iCurrentLength = 0;
+    let aki: Uint8Array[] = [];
+
+    while (iCurrentLength < keyLen + ivLen) {
+        const conc = new Uint8Array(d.length + passwordBytes.length + salt.length);
+        conc.set(d, 0);
+        conc.set(passwordBytes, d.length);
+        conc.set(salt, d.length + passwordBytes.length);
+
+        d = await HashBytes(hashAlg, conc);
+        aki.push(d);
+        iCurrentLength += d.length;
+    }
+
+    let keyiv = new Uint8Array(iCurrentLength);
+    let pos = 0;
+    for (let chunk of aki) {
+        keyiv.set(chunk, pos);
+        pos += chunk.length;
+    }
+
+    return {
+        key: keyiv.slice(0, keyLen),
+        iv: keyiv.slice(keyLen, keyLen + ivLen)
+    };
 }
 
 /**
