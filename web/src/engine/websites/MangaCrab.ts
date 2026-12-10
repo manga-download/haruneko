@@ -50,7 +50,7 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchManga(provider: MangaPlugin, url: string): Promise<Manga> {
-        const { id, title } = await FetchJSON<APIManga>(new Request(new URL(`./mangas/by-slug/${url.split('/').filter(Boolean).at(-1)}`, this.apiURL)));
+        const { id, title } = await this.FetchAPI<APIManga>(`./mangas/by-slug/${url.split('/').filter(Boolean).at(-1)}`);
         return new Manga(this, provider, `${id}`, title);
     }
 
@@ -58,7 +58,7 @@ export default class extends DecoratableMangaScraper {
         type This = typeof this;
         return Array.fromAsync(async function* (this: This) {
             for (let page = 1, run = true; run; page++) {
-                const { items } = await FetchJSON<APIMangas>(new Request(new URL(`./mangas?page=${page}&per_page=100nsfw=true&nsfw_only=false`, this.apiURL)));
+                const { items } = await this.FetchAPI<APIMangas>(`./mangas?page=${page}&per_page=100nsfw=true&nsfw_only=false`);
                 const mangas = items.map(({ id, title }) => new Manga(this, provider, `${id}`, title));
                 mangas.length > 0 ? yield* mangas : run = false;
             }
@@ -66,12 +66,12 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        const { items } = await FetchJSON<APIChapters>(new Request(new URL(`./mangas/${manga.Identifier}/chapters?per_page=5000`, this.apiURL)));
+        const { items } = await this.FetchAPI<APIChapters>(`./mangas/${manga.Identifier}/chapters?per_page=5000`);
         return items.map(({ index, title }) => new Chapter(this, manga, `${index}`, title));
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page<PageParameter>[]> {
-        const { security, content: { pages } } = await FetchJSON<APIChapter>(new Request(new URL(`./mangas/${chapter.Parent.Identifier}/chapter?cap_index=${chapter.Identifier}`, this.apiURL)));
+        const { security, content: { pages } } = await this.FetchAPI<APIChapter>(`./mangas/${chapter.Parent.Identifier}/chapter?cap_index=${chapter.Identifier}`);
         const header = security?.enabled && security.header || '';
 
         return pages.map(page => {
@@ -94,5 +94,15 @@ export default class extends DecoratableMangaScraper {
             }));
             return response.blob();
         }, priority, signal);
+    }
+
+    public async FetchAPI<T extends JSONElement>(endpoint: string): Promise<T> {
+        return FetchJSON(new Request(new URL(endpoint, this.apiURL), {
+            headers: {
+                Referer: this.URI.href,
+                'x-mv-client': `DxzbLXG57gF3k8tV`,
+                'Sec-Fetch-Site': 'same-origin'
+            }
+        }));
     }
 }
