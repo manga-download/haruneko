@@ -12,14 +12,6 @@ function ChapterInfoExtractor(element: HTMLDivElement) {
     return { id, title };
 }
 
-const pageScript = `
-    if(window.obj) {
-        obj.images.map(page => [obj.site_url, obj.all_manga_dir, obj.title + '_' + page.manga_id, 'ch_' + page.chapter_number, page.image_name].join('/'));
-    } else {
-       [...document.querySelectorAll('div.current-image img.manga-image')].map(img => img.src);
-    }
-`;
-
 @Common.MangaCSS(/^{origin}\/manga\/[^/]+\/$/, 'div.projet-description > h2')
 @Common.MangasMultiPageCSS('main article div.entry-post > h2 > a', Common.PatternLinkGenerator('/manga/page/{page}/'))
 @Common.ChaptersSinglePageCSS('div.name-chapter', undefined, ChapterInfoExtractor)
