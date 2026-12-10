@@ -73,8 +73,8 @@ type Piece = {
 
 interface Descrambler {
     IsValid(): boolean;
-    GetDimensions(dimensions: Dimensions): Dimensions;
-    GetCoords(dimensions: Dimensions): DrawImageCoords[];
+    GetDimensions(_dimensions: Dimensions): Dimensions;
+    GetCoords(_dimensions: Dimensions): DrawImageCoords[];
 }
 
 enum ServerTypeEnum { SBC, Direct, Rest };
@@ -94,7 +94,7 @@ const JsonFetchScript = `
 
 function GetSanitizedURL(base: string, append: string): URL {
     const baseURI = new URL(append, base + '/');
-    baseURI.pathname = baseURI.pathname.replaceAll(/\/\/+/g, '/');
+    baseURI.pathname = baseURI.pathname.replaceAll(/\/{2,}/g, '/');
     return baseURI;
 }
 
@@ -172,7 +172,7 @@ export async function FetchPagesSinglePageAjax(this: MangaScraper, chapter: Chap
 
     try {
         ServerType = parseInt(ServerType as string);
-    } catch { }
+    } catch { /* empty */ }
 
     let imageTemplate: string;
     let SBCUri: URL;
@@ -235,12 +235,12 @@ export async function FetchPagesSinglePageAjax(this: MangaScraper, chapter: Chap
         pageUri.hash = window.btoa(JSON.stringify(GetDescrambleKeyPair(src, ctblMatrix, ptblMatrix)));
 
         //if page name is not included in template, set it as url parameter
-        if (!/{src}/.test(imageTemplate)) {
+        if (!/\{src\}/.test(imageTemplate)) {
             pageUri.searchParams.set('src', src);
         }
 
         //replace last part of the pathname with the *fixed* imageTemplate
-        pageUri.pathname = pageUri.pathname.replace(/[^\/]+$/, imageTemplate.replace('{src}', src));
+        pageUri.pathname = pageUri.pathname.replace(/[^/]+$/, imageTemplate.replace('{src}', src));
         return new Page(this, chapter, pageUri);
 
     });
@@ -318,7 +318,6 @@ export async function FetchImageAjax(this: MangaScraper, page: Page, priority: P
         }
 
     }
-    throw new Error('Unsupported version of SpeedBinb reader!');
 }
 
 /**
@@ -463,7 +462,7 @@ function GetImageDescrambleCoords(/*t*/sKey: string, uKey: string, width: number
  */
 function GetDescrambler(sKey: string, uKey: string): Descrambler {
     return uKey.startsWith('=') && sKey.startsWith('=') ? new SpeedBinbF(uKey, sKey) :
-        uKey.match(/^[0-9]/) && sKey.match(/^[0-9]/) ? new SpeedBinbA(uKey, sKey) :
+        uKey.match(/^\d/) && sKey.match(/^\d/) ? new SpeedBinbA(uKey, sKey) :
             uKey === '' && sKey === '' ? new SpeedbinbH : null;
 }
 
@@ -492,7 +491,7 @@ class SpeedBinbF implements Descrambler {
     ];
 
     constructor(uKey: string, sKey: string) {
-        const keyPattern = /^=([0-9]+)-([0-9]+)([-+])([0-9]+)-([-_0-9A-Za-z]+)$/;
+        const keyPattern = /^=(\d+)-(\d+)([-+])(\d+)-([-\w]+)$/;
         const uMatch = uKey.match(keyPattern);
         const sMatch = sKey.match(keyPattern);
 
