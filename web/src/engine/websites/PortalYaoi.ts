@@ -4,12 +4,11 @@ import type { Chapter } from '../providers/MangaPlugin';
 import { DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
 import * as Madara from './decorators/WordPressMadara';
 import * as Common from './decorators/Common';
-import { FetchHTML } from '../platform/FetchProvider';
-import { GetBytesFromBase64, GetBytesFromUTF8, GetUTF8FromBytes } from '../BufferEncoder';
+import { FetchWindowPreloadScript } from '../platform/FetchProvider';
 
-@Madara.MangaCSS(/^{origin}\/manga\/[^/]+\/$/, 'ol.breadcrumb li:last-of-type a')
-@Madara.MangasMultiPageCSS()
-@Madara.ChaptersSinglePageAJAXv2('li.wp-manga-chapter > a:not(.reward_ads)')
+@Madara.MangaCSS(/^{origin}\/manga\/[^/]+\/$/, 'meta[property="og:title"]')
+@Madara.MangasMultiPageCSS('div.manga-item h3.manga-title a', 0, '/manga/page/{page}/')
+@Madara.ChaptersSinglePageAJAXv2('li.c-manga-chapter a')
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
@@ -22,38 +21,72 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const doc = await FetchHTML(new Request(new URL(chapter.Identifier, this.URI)));
-        const container = doc.querySelector<HTMLElement>('.chapter-content-protected');
-        if (container) {
-            const decrypted = await this.DecryptAESGCM(container.dataset.enc, container.dataset.iv, container.dataset.tag, container.dataset.token);
-            const wrapper = document.createElement('div');
-            wrapper.innerHTML = decrypted;
-            doc.body.appendChild(wrapper);
-        }
+        const images = await FetchWindowPreloadScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), `
+            (() => {
+                function conceal(obj, key, intercept) {
+                    function toString() {
+                        return 'function ' + this.name + '() { [native code] }';
+                    }
+                    Object.defineProperty(toString, 'toString', {value: toString,writable: false,enumerable: false});
+                    Object.defineProperty(toString, 'prototype', {value: undefined,writable: false,enumerable: false,});
+                    obj[key] = new Proxy(obj[key], {
+                        get(target, key, receiver) {
+                            return key === 'toString' ? toString : Reflect.get(target, key);
+                        },
+                        apply: intercept,
+                    });
+                }
 
-        const decrypt = (url: string) => GetUTF8FromBytes(GetBytesFromBase64(url.split('').reverse().join('')));
+                // DISABLE ANTI ADBLOCK DEFENSES
 
-        return [...doc.querySelectorAll<HTMLImageElement>('.wp-manga-chapter-img')].map(image => {
-            const url = image.dataset.obf ? decrypt(image.dataset.obf) : image.dataset.src ?? image.src;
-            return new Page(this, chapter, new URL(url, this.URI));
-        });
-    }
+                conceal(window, 'fetch', (target, thisArg, args) => {
+                    const [resource, config] = args;
+                    const url = typeof resource === 'string' ? resource : resource.url;
+                    if (url.match(/googlesyndication|doubleclick/)) {
+                        return Promise.resolve(new Response(null, { status: 200 }));
+                    }
+                    return Reflect.apply(target, thisArg, args);
+                });
 
-    async DecryptAESGCM(encB64: string, ivB64: string, tagB64: string, token: string) {
-        const enc = GetBytesFromBase64(encB64);
-        const iv = GetBytesFromBase64(ivB64);
-        const tag = GetBytesFromBase64(tagB64);
+                conceal(Node.prototype, 'appendChild', (target, thisArg, args) => {
+                    const [node] = args;
+                    if (node.nodeName === 'SCRIPT' && node.src.match('googlesyndication|doubleclick')) {
+                        node.type = 'text/plain';
+                        node.src = '';
+                    }
+                    return Reflect.apply(target, thisArg, args);
+                });
 
-        const combined = new Uint8Array(enc.length + tag.length);
-        combined.set(enc);
-        combined.set(tag, enc.length);
+                Object.defineProperty(window, 'lbl_adblock_detected', {
+                    get: () => false,
+                    set: (value) => {},
+                    configurable : true
+                });
 
-        const keyMaterial = await crypto.subtle.importKey('raw', GetBytesFromUTF8(token), 'PBKDF2', false, ['deriveKey']);
-        const aesKey = await crypto.subtle.deriveKey(
-            { name: 'PBKDF2', salt: GetBytesFromUTF8('novel-protect'), iterations: 50000, hash: 'SHA-256' },
-            keyMaterial, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
-        );
-        const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, combined);
-        return GetUTF8FromBytes(decrypted);
+            })();
+        `, `
+            new Promise((resolve, reject) => {
+	            try {
+		            const interval = setInterval(() => {
+			            document.body.dispatchEvent(new MouseEvent('mousemove', {
+				            view: window,
+				            bubbles: true,
+				            cancelable: true,
+				            clientX: 0,
+				            clientY: 0
+			            }));
+
+			            const images = [...document.querySelectorAll('.wp-manga-chapter-img')].map(img => img.dataset.pySrc ?? img.dataset.src ?? img.src);
+			            if (images.every(src => src.startsWith('http'))) {
+				            clearInterval(interval);
+				            resolve(images);
+			            }
+
+		            }, 200);
+	            } catch {};
+            });
+
+         `);
+        return images.map(src => new Page(this, chapter, new URL(src, this.URI)));
     }
 }

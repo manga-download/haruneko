@@ -59,6 +59,7 @@ const patterns = [
     '*://*/**/devtools-detector*',
     '*://*/**/disable-devtool*',
     '*://*/**/screenshot-guard*',
+    '*://*/**/lbl-shield-unified*',
     '*://*/Ads/*',
     '*://*/js/ads*',
     '*://ad-blocker.co/*',
