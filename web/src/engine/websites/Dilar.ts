@@ -135,6 +135,7 @@ export default class extends DecoratableMangaScraper {
         return this.imageTaskPool.Add(async () => {
             return (await Fetch(new Request(page.Link, {
                 credentials: 'include',
+                signal,
                 headers: {
                     Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
                     Referer: this.URI.href,
