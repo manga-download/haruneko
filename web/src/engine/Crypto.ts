@@ -41,6 +41,7 @@ export async function DecryptAES(encrypted: BufferSource, keyData: BufferSource,
  * @param password - the key to use for decryption, in UTF-8 format
  */
 export async function CryptoJSAesDecrypt(b64ciphertext: string, password: string) {
+
     const ctBytes = GetBytesFromBase64(b64ciphertext);
 
     // CryptoJS format: 'Salted__' (8 bytes) + salt (8 bytes) + ciphertext
@@ -67,7 +68,7 @@ async function EVPBytesToKey(keyLen: number, ivLen: number, salt: Uint8Array, pa
     let d = new Uint8Array(0);
 
     let iCurrentLength = 0;
-    let aki: Uint8Array[] = [];
+    const aki: Uint8Array[] = [];
 
     while (iCurrentLength < keyLen + ivLen) {
         const conc = new Uint8Array(d.length + passwordBytes.length + salt.length);
@@ -75,14 +76,14 @@ async function EVPBytesToKey(keyLen: number, ivLen: number, salt: Uint8Array, pa
         conc.set(passwordBytes, d.length);
         conc.set(salt, d.length + passwordBytes.length);
 
-        d = new Uint8Array(await crypto.subtle.digest(hashAlg, conc));
+        d = hashAlg === 'MD5' ? MD5(conc) : new Uint8Array(await crypto.subtle.digest(hashAlg, conc));
         aki.push(d);
         iCurrentLength += d.length;
     }
 
-    let keyiv = new Uint8Array(iCurrentLength);
+    const keyiv = new Uint8Array(iCurrentLength);
     let pos = 0;
-    for (let chunk of aki) {
+    for (const chunk of aki) {
         keyiv.set(chunk, pos);
         pos += chunk.length;
     }
