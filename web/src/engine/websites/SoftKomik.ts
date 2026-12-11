@@ -4,7 +4,7 @@ import * as Common from './decorators/Common';
 import { type Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from '../providers/MangaPlugin';
 import { FetchJSON, FetchNextProps, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import { Delay } from '../BackgroundTimers';
-import { CryptoJSAesDecrypt } from '../Crypto';
+import { OpenSSLDecrypt } from '../Crypto';
 import type { MirroredPage } from './decorators/Grouple';
 import * as Grouple from './decorators/Grouple';
 
@@ -95,7 +95,7 @@ export default class extends DecoratableMangaScraper {
     public override async FetchPages(chapter: Chapter): Promise<MirroredPage[]> {
         const hosts = ['https://psy1.komik.im', 'https://image.komik.im/softkomik'];
         const { _stk } = await FetchNextProps<{ _stk: string; }>(new Request(new URL(chapter.Identifier, this.URI)));
-        const { imgList } = <JSONPages>JSON.parse(await CryptoJSAesDecrypt(_stk, 'nYTInq9MwR4pWa8yeXtu/2iO3t9nGP65WHpWEvqpEdU='));
+        const { imgList } = <JSONPages>JSON.parse(await OpenSSLDecrypt(_stk, 'nYTInq9MwR4pWa8yeXtu/2iO3t9nGP65WHpWEvqpEdU='));
         return imgList.map(src => {
             const [main, mirror] = hosts.map(host => new URL(`${host}/${src}?id=T4Kmwztku`));
             return new Page(this, chapter, main, { Mirrors: [mirror.href], Referer: this.URI.href });
