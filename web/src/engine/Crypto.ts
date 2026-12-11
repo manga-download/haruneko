@@ -4,20 +4,13 @@ type AesParams = AesCtrParams | AesCbcParams | AesGcmParams;
 
 /**
  * Decode the bytes from the given {@link text} (UTF8-based) and calculate its checksum for the provided {@link algorithm}.
- * Do not use if text is converted from an arbitrary byte array : bytes may not match UTF8 !
  */
 export async function HashUTF8(algorithm: 'MD5' | 'SHA-256' | 'SHA-512', text: string): Promise<Uint8Array<ArrayBuffer>> {
-    return await HashBytes(algorithm, GetBytesFromUTF8(text));
-}
-
-/**
- * Decode the bytes from the given {@link buffer} and calculate its checksum for the provided {@link algorithm}.
- */
-export async function HashBytes(algorithm: 'MD5' | 'SHA-256' | 'SHA-512', buffer: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+    const bytes = GetBytesFromUTF8(text);
     if (algorithm === 'MD5') {
-        return MD5(buffer);
+        return MD5(bytes);
     } else {
-        return new Uint8Array(await crypto.subtle.digest(algorithm, buffer));
+        return new Uint8Array(await crypto.subtle.digest(algorithm, bytes));
     }
 }
 
@@ -41,6 +34,7 @@ export async function DecryptAES(encrypted: BufferSource, keyData: BufferSource,
     return crypto.subtle.decrypt(algorithm, key, encrypted);
 }
 
+// TODO: Try to get rid of this function ...
 /**
  * CryptoJS implementation of OpenSSL AES decryption. It uses MD5 for hashing.
  * @param b64ciphertext - the message to decrypt, in base64 format
@@ -59,6 +53,7 @@ export async function CryptoJSAesDecrypt(b64ciphertext: string, password: string
     return GetUTF8FromBytes(await DecryptAES(cipherTextBytes, key, { name: 'AES-CBC', iv: iv }));
 }
 
+// TODO: Try to get rid of this function ...
 /**
  * Standard implementation of OpenSSL's EVP_BytesToKey key derivation function
  * CryptoJS use MD5 as the default hashing algorithm, but the standard can use others (SHA-256, SHA-512).
@@ -80,7 +75,7 @@ async function EVPBytesToKey(keyLen: number, ivLen: number, salt: Uint8Array, pa
         conc.set(passwordBytes, d.length);
         conc.set(salt, d.length + passwordBytes.length);
 
-        d = await HashBytes(hashAlg, conc);
+        d = new Uint8Array(await crypto.subtle.digest(hashAlg, conc));
         aki.push(d);
         iCurrentLength += d.length;
     }
@@ -98,9 +93,9 @@ async function EVPBytesToKey(keyLen: number, ivLen: number, salt: Uint8Array, pa
     };
 }
 
+// TODO: Use library instead of re-implementing MD5 algorithm
 /**
  * Generates an MD5 hash of the provided data.
- * TODO: Use library instead of re-implementing MD5 algorithm
  * @param data - The input byte array to hash.
  * @returns A `Uint8Array` containing the 16-byte MD5 hash.
  */
