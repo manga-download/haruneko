@@ -4,9 +4,10 @@ import { FetchHTML, FetchWindowScript } from '../platform/FetchProvider';
 import { type Chapter, DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { GetBytesFromHex, GetBytesFromURLBase64, GetBytesFromUTF8, GetHexFromBytes, GetUTF8FromBytes } from '../BufferEncoder';
-import { HashBytes, XOR } from '../Crypto';
+import { XOR } from '../Crypto';
 import { LCG } from '../Random';
 
+// TODO: Are all of these fields really used?
 type PagesConfig = {
     a: string; // image/canvas attribute
     b: string; // image/canvas attribute
@@ -48,8 +49,7 @@ export default class extends DecoratableMangaScraper {
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
         const chapterURL = new URL(chapter.Identifier, this.URI);
 
-        //1) get elements and config from chapter page
-        const doc = await FetchHTML(new Request(chapterURL, {
+        const dom = await FetchHTML(new Request(chapterURL, {
             headers: {
                 'Sec-Fetch-Dest': 'document',
                 'Sec-Fetch-Mode': 'navigate',
@@ -57,21 +57,18 @@ export default class extends DecoratableMangaScraper {
             }
         }));
 
-        const cfg = await this.ReadConfigFromScript(doc);
+        const cfg = await this.ReadConfigFromScript(dom);
         const { cc, ci, a, t } = cfg;
 
-        //2) fetch images element and decrypt urls
-
-        //populate canvas properties
-        const canvases = doc.querySelectorAll('canvas.' + cc);
+        const canvases = dom.querySelectorAll(`canvas.${cc}`);
         for (let index = 0; index < canvases.length; index++) {
             canvases[index].setAttribute('__v7', t[index]);
         }
 
         const targets = `img.${ci}[${a}], canvas.${cc}`;
-        const imgs = [...doc.querySelectorAll<HTMLImageElement | HTMLCanvasElement>(targets)];
+        const imgs = [...dom.querySelectorAll<HTMLImageElement | HTMLCanvasElement>(targets)];
 
-        //filter decoys pages :D
+        // Filter decoys pages
         const pages = await Promise.all(
             imgs.map(async (element) => {
                 const link = await this.PageExtractor(element, cfg);
@@ -102,16 +99,16 @@ export default class extends DecoratableMangaScraper {
             const nameBytes = XOR(cipher, xorKey);
             const message = new Uint8Array([...nameBytes, ...nonce, ...cipher]);
 
-            //HMAC is used to filter decoys (fake pages)
+            // HMAC is used to filter decoys (fake pages)
             const key = await crypto.subtle.importKey('raw', secretBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
             const signature = GetHexFromBytes(new Uint8Array(await crypto.subtle.sign('HMAC', key, message)));
 
-            if (mac == signature.substring(0, 24)) {
-                //Real page
+            if (mac === signature.substring(0, 24)) {
+                // Real page
                 uri.pathname = uri.pathname.split('/').toSpliced(-1, 1, `${GetUTF8FromBytes(nameBytes)}.${extension}`).join('/');
                 result = uri.href;
             } else {
-                //Fake page
+                // Fake page
                 result = null;
             }
 
@@ -121,20 +118,21 @@ export default class extends DecoratableMangaScraper {
     }
 
     /**
-     * Extract and decrypt the config from the chapter page script. The config is used to decrypt the image URLs.
+     * Extract and decrypt the config from the chapter page script.
+     * The config is used to decrypt the image URLs.
      */
     private async ReadConfigFromScript(doc: HTMLDocument): Promise<PagesConfig> {
 
         const scripts = Array.from(doc.querySelectorAll('script')).reverse();
         let configDatascript = null;
-        let attributes: string[] = [];
+        const attributes: string[] = [];
 
         for (const script of scripts) {
             attributes.length = 0;
             if (script.attributes.length < 5) {
                 continue;
             }
-            for (let attr of script.attributes) {
+            for (const attr of script.attributes) {
                 if (/^data-[a-z][a-z0-9]{5}$/.test(attr.name)) {
                     attributes.push(attr.name);
                 }
@@ -145,7 +143,7 @@ export default class extends DecoratableMangaScraper {
             }
         };
 
-        attributes.sort((a, b) => a < b ? 1 : -1);
+        attributes.sort((self, other) => self < other ? 1 : -1);
 
         const raw = attributes.map(attr => configDatascript.getAttribute(attr)).join('');
         const decodedRaw = GetBytesFromURLBase64(raw);
@@ -172,17 +170,17 @@ export default class extends DecoratableMangaScraper {
             material[material.length - 1] = counter & 255;
             counter++;
 
-            const block = await HashBytes('SHA-256', material);
+            const block = await crypto.subtle.digest('SHA-256', material);
 
-            const count = Math.min(block.length, stream.length - filled);
-            stream.set(block.subarray(0, count), filled);
+            const count = Math.min(block.byteLength, stream.length - filled);
+            stream.set(new Uint8Array(block, 0, count), filled);
             filled += count;
         }
         return stream;
     }
 
     /**
-    Use IMG/canvas attributes to generate an "URL" for the image.
+     * Use IMG/canvas attributes to generate an `URL` for the image.
      */
     private UnpackImageToken(img: HTMLImageElement | HTMLCanvasElement, cfg: PagesConfig): URL {
         const { a: attribute1, b: attribute2, e: attribute3, x: seedMask, m: multiplier, c: increment, h: hosts } = cfg;
@@ -194,7 +192,7 @@ export default class extends DecoratableMangaScraper {
     }
 
     /**
-    Decrypt image "URL" using LCG and XOR
+     * Decrypt image "URL" using LCG and XOR
      */
     private UnmaskToken(hosts: string[], token: string, seedMask: number, mul: number, add: number, mix: number, seedAtEnd: boolean): URL {
 
@@ -204,8 +202,8 @@ export default class extends DecoratableMangaScraper {
         const decoded = new Uint8Array(bytes.length - 1);
 
         const rng = LCG(state, mul, add, 256);
-        for (var i = 0; i < decoded.length; i++) {
-            decoded[i] = bytes[i + offset] ^ rng.next().value ^ i * mix & 255;
+        for (let index = 0; index < decoded.length; index++) {
+            decoded[index] = bytes[index + offset] ^ rng.next().value ^ index * mix & 255;
         }
 
         const result = GetUTF8FromBytes(decoded);
