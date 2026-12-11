@@ -7,7 +7,6 @@ import type { Priority } from '../taskpool/DeferredTask';
 import { GetBytesFromURLBase64, GetBytesFromUTF8, GetURLBase64FromBytes } from '../BufferEncoder';
 import DeScramble from '../transformers/ImageDescrambler';
 import { FisherYates, LCG } from '../Random';
-import { HashBytes } from '../Crypto';
 
 type APIResult<T> = {
     data: T;
@@ -52,7 +51,7 @@ class DRMprovider {
     }
 
     public async GetPublicKeyMaterial() {
-        const digest = await HashBytes('SHA-256', await this.clientPublicKeyBytes);
+        const digest = await crypto.subtle.digest('SHA-256', await this.clientPublicKeyBytes); // HashBytes('SHA-256', await this.clientPublicKeyBytes);
         return {
             publicKey: GetURLBase64FromBytes(await this.clientPublicKeyBytes),
             cacheKey: GetURLBase64FromBytes(new Uint8Array(digest)).slice(0, 22)
