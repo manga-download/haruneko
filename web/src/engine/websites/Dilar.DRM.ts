@@ -2,7 +2,6 @@ import { gcmsiv, aessiv } from '@noble/ciphers/aes.js';
 import { chacha20poly1305, xchacha20poly1305 } from '@noble/ciphers/chacha.js';
 import { xsalsa20poly1305 } from '@noble/ciphers/salsa.js';
 import { GetBytesFromURLBase64, GetBytesFromUTF8, GetHexFromBytes, GetURLBase64FromBytes, GetUTF8FromBytes } from '../BufferEncoder';
-import { HashBytes } from '../Crypto';
 import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
 import { FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
 import { RandomHex } from '../Random';
@@ -239,7 +238,7 @@ export class DRMProvider {
             size
         );
 
-        return await HashBytes('SHA-256', combinedBytes);
+        return new Uint8Array(await crypto.subtle.digest('SHA-256', combinedBytes));
     }
 
     private async ClientKeyedSalt(serverPubRaw: Uint8Array<ArrayBuffer>, iv: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
@@ -305,11 +304,11 @@ export class DRMProvider {
                 break;
             }
             case 3: {
-                scheme.salt = await HashBytes('SHA-256', this.ConcatBuffers(ephemeralKeyBytes, clientPublicBytes));
+                scheme.salt = new Uint8Array(await crypto.subtle.digest('SHA-256', this.ConcatBuffers(ephemeralKeyBytes, clientPublicBytes)));
                 break;
             }
             case 4: {
-                scheme.salt = await HashBytes('SHA-256', this.ConcatBuffers(clientPublicBytes, ephemeralKeyBytes, initializationVector));
+                scheme.salt = new Uint8Array(await crypto.subtle.digest('SHA-256', this.ConcatBuffers(clientPublicBytes, ephemeralKeyBytes, initializationVector)));
                 scheme.infoString += `|${GetURLBase64FromBytes(initializationVector)}`;
                 break;
             }
@@ -318,9 +317,9 @@ export class DRMProvider {
                 break;
             }
             case 6: {
-                const hashClient = await HashBytes('SHA-256', clientPublicBytes);
-                const hashServer = await HashBytes('SHA-256', ephemeralKeyBytes);
-                scheme.salt = await HashBytes('SHA-256', this.ConcatBuffers(hashClient, hashServer, initializationVector));
+                const hashClient = new Uint8Array(await crypto.subtle.digest('SHA-256', clientPublicBytes));
+                const hashServer = new Uint8Array(await crypto.subtle.digest('SHA-256', ephemeralKeyBytes));
+                scheme.salt = new Uint8Array(await crypto.subtle.digest('SHA-256', this.ConcatBuffers(hashClient, hashServer, initializationVector)));
                 scheme.infoString += `|${GetURLBase64FromBytes(initializationVector)}`;
                 break;
             }
@@ -329,11 +328,11 @@ export class DRMProvider {
                 break;
             }
             case 8: {
-                scheme.salt = await HashBytes('SHA-256', this.ConcatBuffers(
+                scheme.salt = new Uint8Array(await crypto.subtle.digest('SHA-256', this.ConcatBuffers(
                     this.LengthPrefixed(clientPublicBytes),
                     this.LengthPrefixed(ephemeralKeyBytes),
                     this.LengthPrefixed(initializationVector),
-                ));
+                )));
                 scheme.infoString += `|${GetHexFromBytes(initializationVector)}`;
                 break;
             }
@@ -343,16 +342,16 @@ export class DRMProvider {
                         this.LengthPrefixed(ephemeralKeyBytes),
                         this.LengthPrefixed(clientPublicBytes),
                     ), 'SHA-512')).slice(0, 32);
-                scheme.infoString += `|${GetHexFromBytes(await HashBytes('SHA-256', initializationVector)).slice(0, 16)}`;
+                scheme.infoString += `|${GetHexFromBytes(new Uint8Array(await crypto.subtle.digest('SHA-256', initializationVector))).slice(0, 16)}`;
                 break;
             }
             case 10: {
-                scheme.salt = await HashBytes('SHA-512', this.ConcatBuffers(
+                scheme.salt = new Uint8Array(await crypto.subtle.digest('SHA-512', this.ConcatBuffers(
                     this.LengthPrefixed(clientPublicBytes),
                     this.LengthPrefixed(ephemeralKeyBytes),
                     this.LengthPrefixed(initializationVector),
-                ));
-                scheme.infoString += `|${GetHexFromBytes(await HashBytes('SHA-512', initializationVector)).slice(0, 24)}`;
+                )));
+                scheme.infoString += `|${GetHexFromBytes(new Uint8Array(await crypto.subtle.digest('SHA-512', initializationVector))).slice(0, 24)}`;
                 scheme.hash = 'SHA-512';
                 break;
             }
@@ -362,7 +361,7 @@ export class DRMProvider {
                         this.LengthPrefixed(initializationVector),
                         this.LengthPrefixed(clientPublicBytes),
                     ), 'SHA-512');
-                scheme.infoString += `|${GetURLBase64FromBytes(await HashBytes('SHA-384', initializationVector)).slice(0, 22)}`;
+                scheme.infoString += `|${GetURLBase64FromBytes(new Uint8Array(await crypto.subtle.digest('SHA-384', initializationVector))).slice(0, 22)}`;
                 scheme.hash = 'SHA-512';
                 scheme.deriveNonce = true;
                 break;
@@ -370,9 +369,9 @@ export class DRMProvider {
             case 12: {
 
                 scheme.salt = (await this.ClientKeyedSalt(ephemeralKeyBytes, initializationVector)).slice(0, 32);
-                const infoMessage = await HashBytes('SHA-256', this.ConcatBuffers(
+                const infoMessage = new Uint8Array(await crypto.subtle.digest('SHA-256', this.ConcatBuffers(
                     this.LengthPrefixed(initializationVector),
-                ));
+                )));
 
                 scheme.infoString += `|${GetURLBase64FromBytes(infoMessage).slice(0, 22)}`;
                 scheme.hash = 'SHA-384';
@@ -382,7 +381,7 @@ export class DRMProvider {
             }
             case 13: {
                 scheme.salt = await this.ClientKeyedSalt(ephemeralKeyBytes, initializationVector);
-                scheme.infoString += `|${GetURLBase64FromBytes(await HashBytes('SHA-512', this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector))).slice(0, 22)}`;
+                scheme.infoString += `|${GetURLBase64FromBytes(new Uint8Array(await crypto.subtle.digest('SHA-512', this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector)))).slice(0, 22)}`;
                 scheme.hash = 'SHA-512';
                 scheme.deriveNonce = true;
                 scheme.aad = await this.AAD('dilar.response.ecies.v13', version, extraParameter, ephemeralKeyBytes, initializationVector, GetBytesFromURLBase64(cipherText).length);
@@ -391,7 +390,7 @@ export class DRMProvider {
             }
             case 14: {
                 scheme.salt = await this.ServerKeyedSalt(ephemeralKeyBytes, initializationVector);
-                scheme.infoString += `|${GetURLBase64FromBytes(await HashBytes('SHA-512', this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector))).slice(0, 22)}`;
+                scheme.infoString += `|${GetURLBase64FromBytes(new Uint8Array(await crypto.subtle.digest('SHA-512', this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector)))).slice(0, 22)}`;
                 scheme.hash = 'SHA-512';
                 scheme.deriveNonce = true;
                 scheme.aad = await this.AAD('dilar.response.ecies.v14', version, extraParameter, ephemeralKeyBytes, initializationVector, GetBytesFromURLBase64(cipherText).length);
@@ -400,7 +399,7 @@ export class DRMProvider {
             }
             case 15: {
                 scheme.salt = await this.IvKeyedSalt(ephemeralKeyBytes, initializationVector);
-                scheme.infoString += `|${GetURLBase64FromBytes(await HashBytes('SHA-512', this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector, this.ToBigEndian16(ephemeralKeyBytes.length), ephemeralKeyBytes))).slice(0, 22)}`;
+                scheme.infoString += `|${GetURLBase64FromBytes(new Uint8Array(await crypto.subtle.digest('SHA-512', this.ConcatBuffers(this.ToBigEndian16(initializationVector.length), initializationVector, this.ToBigEndian16(ephemeralKeyBytes.length), ephemeralKeyBytes)))).slice(0, 22)}`;
                 scheme.hash = 'SHA-512';
                 scheme.deriveNonce = true;
                 scheme.aad = await this.AAD('dilar.response.ecies.v15', version, extraParameter, ephemeralKeyBytes, initializationVector, GetBytesFromURLBase64(cipherText).length);
@@ -410,7 +409,7 @@ export class DRMProvider {
             }
             case 16: {
                 scheme.salt = await this.HMAC(this.ConcatBuffers(clientPublicBytes, initializationVector), this.LengthPrefixed(ephemeralKeyBytes), 'SHA-384');
-                scheme.infoString += `|${GetURLBase64FromBytes(await HashBytes('SHA-384', this.ConcatBuffers(this.LengthPrefixed(initializationVector), this.LengthPrefixed(ephemeralKeyBytes)))).slice(0, 22)}`;
+                scheme.infoString += `|${GetURLBase64FromBytes(new Uint8Array(await crypto.subtle.digest('SHA-384', this.ConcatBuffers(this.LengthPrefixed(initializationVector), this.LengthPrefixed(ephemeralKeyBytes))))).slice(0, 22)}`;
                 scheme.hash = 'SHA-384';
                 scheme.deriveNonce = true;
                 scheme.nonceBytes = 24;
@@ -420,13 +419,13 @@ export class DRMProvider {
             }
             case 17: {
                 scheme.salt = await this.HMAC(this.ConcatBuffers(ephemeralKeyBytes, clientPublicBytes), this.LengthPrefixed(initializationVector));
-                const infoHash = await HashBytes('SHA-256', this.ConcatBuffers(
+                const infoHash = new Uint8Array(await crypto.subtle.digest('SHA-256', this.ConcatBuffers(
                     this.LengthPrefixed(GetBytesFromUTF8('dilar.response.ecies.v17')),
                     this.LengthPrefixed(GetBytesFromUTF8('17')),
                     this.LengthPrefixed(GetBytesFromUTF8(String(extraParameter))),
                     this.LengthPrefixed(ephemeralKeyBytes),
                     this.LengthPrefixed(initializationVector),
-                ));
+                )));
                 scheme.infoString += `|${GetURLBase64FromBytes(infoHash)}`;
                 scheme.deriveNonce = true;
                 scheme.nonceBytes = 24;
