@@ -83,6 +83,7 @@ export enum TagResourceKey {
     Tags_Language_English = 'Tags_Language_English',
     Tags_Language_French = 'Tags_Language_French',
     Tags_Language_German = 'Tags_Language_German',
+    Tags_Language_Hungarian = 'Tags_Language_Hungarian',
     Tags_Language_Indonesian = 'Tags_Language_Indonesian',
     Tags_Language_Italian = 'Tags_Language_Italian',
     Tags_Language_Japanese = 'Tags_Language_Japanese',
@@ -337,6 +338,7 @@ export enum EngineResourceKey {
     FetchProvider_FetchWindow_AlertCaptcha = 'FetchProvider_FetchWindow_AlertCaptcha',
     FetchProvider_Fetch_CloudFlareChallenge = 'FetchProvider_Fetch_CloudFlareChallenge',
     FetchProvider_Fetch_VercelChallenge = 'FetchProvider_Fetch_VercelChallenge',
+    FetchProvider_Fetch_TooManyRequests = 'FetchProvider_Fetch_TooManyRequests',
     FetchProvider_Fetch_Forbidden = 'FetchProvider_Fetch_Forbidden',
 
     BookmarkPlugin_ConvertToSerializedBookmark_UnsupportedFormatError = 'BookmarkPlugin_ConvertToSerializedBookmark_UnsupportedFormatError',

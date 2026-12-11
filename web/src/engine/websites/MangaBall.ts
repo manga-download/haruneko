@@ -36,6 +36,7 @@ const chapterLanguageMap = new Map([
     ['es', Tags.Language.Spanish],
     ['es-419', Tags.Language.Spanish],
     ['fr', Tags.Language.French],
+    ['hu', Tags.Language.Hungarian],
     // [ 'he', Tags.Language.Hebrew ],
     // [ 'hi', Tags.Language.Hindi ],
     ['id', Tags.Language.Indonesian],
@@ -52,11 +53,11 @@ const chapterLanguageMap = new Map([
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
-    private readonly apiURL = 'https://mangaball.com/api/v1/';
+    private readonly apiURL = 'https://mangaball.net/api/v1/';
     private readonly interactionTaskPool = new TaskPool(1, RateLimit.PerMinute(60));
 
     public constructor() {
-        super('mangaball', 'MangaBall', 'https://mangaball.com', Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Multilingual, Tags.Source.Aggregator);
+        super('mangaball', 'MangaBall', 'https://mangaball.net', Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Multilingual, Tags.Source.Aggregator);
     }
 
     public override get Icon() {

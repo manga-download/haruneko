@@ -6,7 +6,7 @@ new TestFixture({
         title: 'DuaLeoTruyen'
     },
     container: {
-        url: 'https://dualeotruyengf.com/truyen-tranh/peppermint-candy',
+        url: 'https://dualeotruyenxm.com/truyen-tranh/peppermint-candy',
         id: '/truyen-tranh/peppermint-candy',
         title: '(ABO) Peppermint Candy'
     },
@@ -16,7 +16,7 @@ new TestFixture({
     },
     entry: {
         index: 45,
-        size: 204_590,
+        size: 358_899,
         type: 'image/webp'
     }
 }).AssertWebsite();

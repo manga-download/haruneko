@@ -5,6 +5,7 @@ import * as Common from './decorators/Common';
 import { FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
 import { GetBase64FromBytes, GetBytesFromUTF8, GetHexFromBytes } from '../BufferEncoder';
 import type { Priority } from '../taskpool/DeferredTask';
+import { HashUTF8 } from '../Crypto';
 
 type APIResult<T> = {
     data: T;
@@ -98,8 +99,7 @@ export default class extends DecoratableMangaScraper {
 
     private async DeriveKey(timestamp: number, deviceId: string, iterations: number): Promise<string> {
         const message = deviceId.toString().replace(/-/g, `${timestamp}`);
-        const hash = GetHexFromBytes(new Uint8Array(await crypto.subtle.digest('SHA-256', GetBytesFromUTF8(message))));
-
+        const hash = GetHexFromBytes(await HashUTF8('SHA-256', message));
         const keyMaterial = await crypto.subtle.importKey('raw', GetBytesFromUTF8(`${deviceId}|${timestamp}`), { name: 'PBKDF2' }, false, ['deriveBits']);
 
         const derivedBits = await crypto.subtle.deriveBits(

@@ -6,7 +6,7 @@ new TestFixture({
         title: 'Summertoon'
     },
     container: {
-        url: 'https://summertoons.org/manga/i-cant-get-enough-of-you/',
+        url: 'https://summertoons.site/manga/i-cant-get-enough-of-you/',
         id: '/manga/i-cant-get-enough-of-you/',
         title: 'I Can’t Get Enough of You',
         timeout: 10_000

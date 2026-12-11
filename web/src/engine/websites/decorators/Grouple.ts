@@ -5,7 +5,7 @@ import { type Priority } from '../../taskpool/DeferredTask';
 import * as Common from './Common';
 
 export type MirroredPage = Page<{
-    mirrors: string[];
+    Mirrors: string[];
 }>;
 
 export const queryMangas = 'div.tile div.desc h3 a';
@@ -63,7 +63,7 @@ export function PagesSinglePageJS(script = pageScript, delay = 0) {
             public async FetchPages(this: MangaScraper, chapter: Chapter): Promise<MirroredPage[]> {
                 const request = new Request(new URL(chapter.Identifier, this.URI));
                 const images = await FetchWindowScript<{ url: string, mirrors: string[]; }[]>(request, script, delay);
-                return images.map(({ url, mirrors }) => new Page(this, chapter, new URL(url), { Referer: request.url, mirrors }));
+                return images.map(({ url, mirrors }) => new Page(this, chapter, new URL(url), { Referer: request.url, Mirrors: mirrors }));
             }
         };
     };
@@ -73,14 +73,14 @@ export function PagesSinglePageJS(script = pageScript, delay = 0) {
  ******** Image Data Extraction Methods ********
  ***********************************************/
 
-export async function FetchImageWithMirrors(this: MangaScraper, page: MirroredPage, priority: Priority, signal: AbortSignal): Promise<Blob> {
+export async function FetchImageWithMirrors(this: MangaScraper, page: MirroredPage, priority: Priority, signal: AbortSignal, detectMimeType = false): Promise<Blob> {
     return this.imageTaskPool.Add(async () => {
         const errors: Error[] = [];
-        for (const uri of [ page.Link, ...page.Parameters.mirrors ]) {
+        for (const uri of [ page.Link, ...page.Parameters.Mirrors ]) {
             //if (signal.aborted) throw new DOMException(undefined, 'AbortError');
             try {
                 const response = await Fetch(new Request(uri, { signal: signal, headers: { Referer: page.Parameters.Referer } }));
-                const blob = await response.blob();
+                const blob = detectMimeType ? await Common.GetTypedData(await response.arrayBuffer()) : await response.blob();
                 if (!blob.type.startsWith('image/')) throw new TypeError(blob.type);
                 return blob;
             } catch (error) {
@@ -93,13 +93,14 @@ export async function FetchImageWithMirrors(this: MangaScraper, page: MirroredPa
 
 /**
  * A class decorator that adds the ability to get the image data for a given page by loading the source asynchronous with the `Fetch API`.
+ * @param detectMimeType - Force a fingerprint check of the image data to detect its mime-type (instead of relying on the Content-Type header)
  */
-export function ImageWithMirrors() {
+export function ImageWithMirrors(detectMimeType = false) {
     return function DecorateClass<T extends Common.Constructor>(ctor: T, context?: ClassDecoratorContext): T {
         Common.ThrowOnUnsupportedDecoratorContext(context);
         return class extends ctor {
             public async FetchImage(this: MangaScraper, page: MirroredPage, priority: Priority, signal: AbortSignal): Promise<Blob> {
-                return FetchImageWithMirrors.call(this, page, priority, signal);
+                return FetchImageWithMirrors.call(this, page, priority, signal, detectMimeType);
             };
         };
     };
