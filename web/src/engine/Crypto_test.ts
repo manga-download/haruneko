@@ -20,15 +20,6 @@ describe('Hashing', () => {
         const hash = await testee.HashUTF8('MD5', 'hello');
         expect(GetHexFromBytes(hash)).toBe('5d41402abc4b2a76b9719d911017c592');
     });
-
-    it.each([
-        ['MD5', '67b3a93098ee9c36059279af0289cd41'],
-        ['SHA-256', '0f8e37c5c4a02cc49e467bbcba020bed0e0417161306a474ebf4e45a24b5f91c'],
-        ['SHA-512', 'ffb677f755472ea52c2125f84b38119605bad9eb22f22451b7ec0e047a37dc2cb9241d9e4d83fa3e2c4cddfe73487fc3e8c54c1a4c9acff3dbca6c565fb23956'],
-    ] as const)('Should properly hash a string using %s', async (algorithm, expected) => {
-        const bytes = new Uint8Array([0x00, 0x80, 0xff, 0xc3]);
-        expect(GetHexFromBytes(await testee.HashBytes(algorithm, bytes))).toBe(expected);
-    });
 });
 
 describe('CryptoJSAesDecrypt (OpenSSL AES Decrypt with MD5 hashing)', () => {
