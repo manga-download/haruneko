@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import { MangaExporter } from './MangaExporter';
 import { SanitizeFileName } from '../StorageController';
+import { JoinPath } from '../platform/FileSystemProvider';
 import { Priority, TaskPool } from '../taskpool/TaskPool';
 import { ConvertBitmap } from '../transformers/ImageConverter';
 
@@ -29,17 +30,19 @@ export class PortableDocumentFormatExporter extends MangaExporter {
         return Promise.all(promises);
     }
 
-    public override async Export(sourceFileList: Map<number, string>, targetDirectory: FileSystemDirectoryHandle, chapterTitle: string, _mangaTitle?: string): Promise<void> {
-        const file = await targetDirectory.getFileHandle(SanitizeFileName(chapterTitle + '.pdf'), { create: true });
-        const stream = await file.createWritable();
+    public override async Export(sourceFileList: Map<number, string>, targetDirectory: string, chapterTitle: string, _mangaTitle?: string): Promise<void> {
+        const file = await JoinPath(targetDirectory, SanitizeFileName(chapterTitle + '.pdf'));
+        const chunks: Uint8Array<ArrayBuffer>[] = [];
         const pdf = new PDFDocument({
             autoFirstPage: false,
             compress: false,
             margin: 0,
         });
-        pdf.on('data', (bytes: Uint8Array<ArrayBuffer>) => stream.write(bytes));
-        pdf.once('error', () => stream.close());
-        pdf.once('end', () => stream.close());
+        const finished = new Promise<void>((resolve, reject) => {
+            pdf.on('data', (bytes: Uint8Array<ArrayBuffer>) => chunks.push(bytes));
+            pdf.once('error', reject);
+            pdf.once('end', resolve);
+        });
 
         for(const { width, height, data } of await this.PrepareImages(sourceFileList)) {
             const pageHeight = height * pageWidth / width;
@@ -54,5 +57,7 @@ export class PortableDocumentFormatExporter extends MangaExporter {
         }
 
         pdf.end();
+        await finished;
+        await super.WriteBlob(file, new Blob(chunks, { type: 'application/pdf' }));
     }
 }

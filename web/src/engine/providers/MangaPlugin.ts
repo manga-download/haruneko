@@ -7,6 +7,7 @@ import icon from '../../img/manga.webp';
 import { NotImplementedError } from '../Error';
 import { CreateChapterExportRegistry } from '../exporters/MangaExporterRegistry';
 import { Observable } from '../Observable';
+import { CreateDirectory, JoinPath } from '../platform/FileSystemProvider';
 import type { Tag } from '../Tags';
 
 const settingsKeyPrefix = 'plugin.';
@@ -184,13 +185,12 @@ export class Chapter extends StoreableMediaContainer<Page> {
         await directory.EnsureAccess();
         let output = directory.Value;
         if(settings.Get<Check>(Key.UseWebsiteSubDirectory).Value && this.Parent?.Parent) {
-            const website = SanitizeFileName(this.Parent?.Parent?.Title);
-            output = await output.getDirectoryHandle(website, { create: true });
+            output = await JoinPath(output, SanitizeFileName(this.Parent.Parent.Title));
         }
         if(this.Parent) {
-            const manga = SanitizeFileName(this.Parent?.Title);
-            output = await output.getDirectoryHandle(manga, { create: true });
+            output = await JoinPath(output, SanitizeFileName(this.Parent.Title));
         }
+        await CreateDirectory(output);
 
         // TODO: Find more appropriate way to inject the storage dependency
         const registry = CreateChapterExportRegistry(this.Parent?.Parent['storageController']);

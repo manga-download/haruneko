@@ -10,6 +10,7 @@ import { FeatureFlags } from './FeatureFlags';
 import { DownloadManager } from './DownloadManager';
 import { CreateBloatGuard } from './platform/BloatGuard';
 import { SetupFetchProvider } from './platform/FetchProvider';
+import { SetupFileSystemProvider } from './platform/FileSystemProvider';
 import { CreateRemoteProcedureCallManager } from './platform/RemoteProcedureCallManager';
 import { CreateRemoteProcedureCallContract } from './platform/RemoteProcedureCallContract';
 import type { IFrontendInfo } from '../frontend/IFrontend';
@@ -35,6 +36,7 @@ export class HakuNeko {
         this.#itemflagManager = new ItemflagManager(this.#storageController);
         this.#downloadManager = new DownloadManager(this.#storageController);
         SetupFetchProvider(this.#featureFlags);
+        SetupFileSystemProvider();
     }
 
     public async Initialze(frontends: IFrontendInfo[]): Promise<void> {

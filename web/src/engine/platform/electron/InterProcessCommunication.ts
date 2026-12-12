@@ -45,6 +45,13 @@ class IPC {
     Invoke(channel: Channels.ApplicationWindow.CloseSplash): void;
     // BloatGuard
     Invoke(channel: Channels.BloatGuard.Initialize, patterns: string[]): Promise<void>;
+    // FileSystemProvider
+    Invoke(channel: Channels.FileSystemProvider.PickDirectory, startIn?: string): Promise<string | undefined>;
+    Invoke(channel: Channels.FileSystemProvider.JoinPath, segments: string[]): Promise<string>;
+    Invoke(channel: Channels.FileSystemProvider.GetPathLimit): Promise<number>;
+    Invoke(channel: Channels.FileSystemProvider.CreateDirectory, path: string): Promise<void>;
+    Invoke(channel: Channels.FileSystemProvider.IsDirectoryWritable, path: string): Promise<boolean>;
+    Invoke(channel: Channels.FileSystemProvider.WriteFile, path: string, data: Uint8Array): Promise<void>;
     // FetchProvider
     Invoke(channel: Channels.FetchProvider.Initialize, fetchApiSupportedPrefix: string): Promise<void>;
     Invoke(channel: Channels.FetchProvider.GetSessionCookies, filter: Electron.CookiesGetFilter): Promise<CookieList>;

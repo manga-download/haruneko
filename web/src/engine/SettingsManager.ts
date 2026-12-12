@@ -3,6 +3,7 @@ import { type StorageController, Store } from './StorageController';
 import { Observable } from './Observable';
 import { Scope } from './SettingsGlobal';
 import { Exception } from './Error';
+import { IsDirectoryWritable } from './platform/FileSystemProvider';
 
 //const secret = 'E8463362D9B817D3956F054D01093EC6'; // MD5('simple.encryption.key.for.secret.settings')
 
@@ -16,7 +17,7 @@ function Decrypt(encrypted: string) {
     return atob(encrypted);
 }
 
-export type IValue = string | boolean | number | FileSystemDirectoryHandle;
+export type IValue = string | boolean | number;
 
 class Setting<T extends IValue> extends Observable<T> {
 
@@ -147,22 +148,25 @@ export class Numeric extends Setting<number> {
     }
 }
 
-export class Directory extends Setting<FileSystemDirectoryHandle> {
+/**
+ * A setting holding the absolute path of a directory.
+ */
+export class Directory extends Setting<string> {
 
-    constructor(id: string, label: keyof IResource, description: keyof IResource, initial: FileSystemDirectoryHandle) {
+    constructor(id: string, label: keyof IResource, description: keyof IResource, initial: string) {
         super(id, label, description, initial);
     }
 
     /**
-     * Check if the directory is accessible and optionally tries to elevate permissions (user prompt).
-     * This method must be invoked through user interaction (e.g., click event).
-     * @throws {@link Exception} if the directory is not set or the permission for write access was denied
+     * Check if the directory is set and writable.
+     * A value that is not a path string (e.g., a legacy `FileSystemDirectoryHandle`) is treated as not set.
+     * @throws {@link Exception} if the directory is not set or not writable
      */
     public async EnsureAccess(): Promise<void> {
-        if(!this.Value) {
+        if(!this.Value || typeof this.Value !== 'string') {
             throw new Exception(EngineResourceKey.Settings_Global_MediaDirectory_UnsetError);
         }
-        if(await this.Value.queryPermission({ mode: 'readwrite' }) !== 'granted' && await this.Value.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+        if(!await IsDirectoryWritable(this.Value)) {
             throw new Exception(EngineResourceKey.Settings_Global_MediaDirectory_PermissionError);
         }
     }
