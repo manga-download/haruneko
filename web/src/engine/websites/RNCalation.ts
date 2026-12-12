@@ -3,8 +3,19 @@ import icon from './RNCalation.webp';
 import { DecoratableMangaScraper } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { FetchWindowScript } from '../platform/FetchProvider';
+import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
 
-@Common.MangaCSS(/^{origin}\/comics\/[^/]+$/, 'title')
+AddAntiScrapingDetection(async (invoke) => {
+    const hasForm = await invoke<boolean>(`(() => {
+        const form = document.querySelector('#rk_redirect');
+        if (!form) return false;
+        form.submit();
+        return true;
+    })()`);
+    return hasForm ? FetchRedirection.Automatic : undefined;
+}, /https:\/\/rncalation\.online\/leer/);
+
+@Common.MangaCSS(/^{origin}\/comics\/[^/]+$/, 'meta[property="og:title"]')
 @Common.MangasMultiPageCSS<HTMLAnchorElement>('a.comic-card', Common.PatternLinkGenerator('/library?page={page}'), 0, anchor => ({
     id: anchor.pathname,
     title: anchor.querySelector('p.leading-snug').textContent.trim()
@@ -13,7 +24,7 @@ import { FetchWindowScript } from '../platform/FetchProvider';
     id: anchor.pathname,
     title: anchor.dataset.chapterLabel
 }))
-@Common.PagesSinglePageCSS<HTMLImageElement>('div.page-img-wrap img.page-img', img => img.dataset.fbWp || img.dataset.src || img.src)
+@Common.PagesSinglePageJS(`[...document.querySelectorAll('div.page-wrap img')].map(img => img.dataset.fbLocal ?? img.src)`, 1000)
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
