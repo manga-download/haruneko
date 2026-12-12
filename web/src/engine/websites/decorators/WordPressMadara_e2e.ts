@@ -44,7 +44,6 @@ import '../LerMangas_e2e';
 import '../LHTranslation_e2e';
 import '../LilyManga_e2e';
 import '../LunaScans_e2e';
-import '../MadaraDex_e2e';
 import '../Manga18FX_e2e';
 import '../MangaDistrict_e2e';
 import '../MangaEclipse_e2e';
