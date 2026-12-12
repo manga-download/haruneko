@@ -55,8 +55,7 @@ export default class extends DecoratableMangaScraper {
             for (let page = 1, run = true; run; page++) {
                 const { items, totalPages } = await FetchJSON<APIMangas>(new Request(new URL(`./latest?page=${page}&limit=48`, this.apiURL)));
                 const mangas = items.map(({ slug, title }) => new Manga(this, provider, slug, title));
-                yield* mangas;
-                run = page < totalPages;
+                page <= totalPages ? yield* mangas : run = false;
             }
         }.call(this));
     }
