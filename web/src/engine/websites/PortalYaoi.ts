@@ -22,70 +22,34 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
         const images = await FetchWindowPreloadScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), `
+            // Bypass Ad-Block Detections
             (() => {
-                function conceal(obj, key, intercept) {
-                    function toString() {
-                        return 'function ' + this.name + '() { [native code] }';
-                    }
-                    Object.defineProperty(toString, 'toString', {value: toString,writable: false,enumerable: false});
-                    Object.defineProperty(toString, 'prototype', {value: undefined,writable: false,enumerable: false,});
-                    obj[key] = new Proxy(obj[key], {
-                        get(target, key, receiver) {
-                            return key === 'toString' ? toString : Reflect.get(target, key);
-                        },
-                        apply: intercept,
-                    });
-                }
-
-                // DISABLE ANTI ADBLOCK DEFENSES
-
-                conceal(window, 'fetch', (target, thisArg, args) => {
-                    const [resource, config] = args;
-                    const url = typeof resource === 'string' ? resource : resource.url;
-                    if (url.match(/googlesyndication|doubleclick/)) {
-                        return Promise.resolve(new Response(null, { status: 200 }));
-                    }
-                    return Reflect.apply(target, thisArg, args);
-                });
-
-                conceal(Node.prototype, 'appendChild', (target, thisArg, args) => {
-                    const [node] = args;
-                    if (node.nodeName === 'SCRIPT' && node.src.match('googlesyndication|doubleclick')) {
-                        node.type = 'text/plain';
-                        node.src = '';
-                    }
-                    return Reflect.apply(target, thisArg, args);
-                });
-
                 Object.defineProperty(window, 'lbl_adblock_detected', {
                     get: () => false,
-                    set: (value) => {},
-                    configurable : true
+                    set: value => undefined,
                 });
-
+                window.fetch = new Proxy(window.fetch, {
+                    apply: (target, thisArg, argArray) => {
+                        const [input] = argArray;
+                        const url = input?.url || input;
+                        if (!url.match(/googlesyndication|doubleclick/)) return Reflect.apply(target, thisArg, argArray);
+                    },
+                });
+                Node.prototype.appendChild = new Proxy(Node.prototype.appendChild, {
+                    apply: (target, thisArg, argArray) => {
+                        const [node] = argArray;
+                        if (node.nodeName !== 'SCRIPT' || !node.src.match('googlesyndication|doubleclick')) return Reflect.apply(target, thisArg, argArray);
+                    },
+                });
             })();
         `, `
-            new Promise((resolve, reject) => {
-	            try {
-		            const interval = setInterval(() => {
-			            document.body.dispatchEvent(new MouseEvent('mousemove', {
-				            view: window,
-				            bubbles: true,
-				            cancelable: true,
-				            clientX: 0,
-				            clientY: 0
-			            }));
-
-			            const images = [...document.querySelectorAll('.wp-manga-chapter-img')].map(img => img.dataset.pySrc ?? img.dataset.src ?? img.src);
-			            if (images.every(src => src.startsWith('http'))) {
-				            clearInterval(interval);
-				            resolve(images);
-			            }
-
-		            }, 200);
-	            } catch {};
-            });
-
+            new Promise(resolve => setInterval(() => {
+                try {
+		            document.body.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+		            const images = [...document.querySelectorAll('.wp-manga-chapter-img')].map(({ dataset, src }) => dataset.pySrc ?? dataset.src ?? src);
+		            if (images.length && images.every(src => src.startsWith('http'))) resolve(images);
+		        } catch { };
+	        }, 250));
          `);
         return images.map(src => new Page(this, chapter, new URL(src, this.URI)));
     }
