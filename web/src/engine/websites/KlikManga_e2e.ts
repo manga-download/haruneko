@@ -6,7 +6,7 @@ new TestFixture({
         title: 'KlikManga'
     },
     container: {
-        url: 'https://klikmanga.org/manga/yuusha-yamemasu/',
+        url: 'https://v1.klikmanga.net/manga/yuusha-yamemasu/',
         id: JSON.stringify({ post: '1851', slug: '/manga/yuusha-yamemasu/' }),
         title: 'Yuusha, Yamemasu'
     },
