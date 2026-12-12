@@ -6,7 +6,7 @@ import { FetchCSS } from '../platform/FetchProvider';
 
 @Common.MangaCSS(/^{origin}\/[^/]+\/$/, '.entry-title')
 @Common.MangasMultiPageCSS('a.entry-title-link', Common.PatternLinkGenerator('/yaoi-manga/page/{page}/'))
-@Common.PagesSinglePageCSS('div.entry-content div img')
+@Common.PagesSinglePageCSS('div.entry-content div img.img-myreadingmanga')
 @Common.ImageAjax()
 
 export default class extends DecoratableMangaScraper {
