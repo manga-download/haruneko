@@ -26,7 +26,6 @@ import '../GourmetScans_e2e';
 import '../GrabberZone_e2e';
 import '../HadesNoFansub_e2e';
 import '../HanamiHeaven_e2e';
-import '../Hayalistic_e2e';
 import '../HentaiTeca_e2e';
 import '../HentaiXYuri_e2e';
 import '../HentaiZone_e2e';
