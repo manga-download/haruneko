@@ -72,7 +72,7 @@ export default class extends DecoratableMangaScraper {
                         const decodedData = JSON.parse(sessionData.decodeString('test'));
                         result.token = decodedData.token;
                         result.userId = decodedData.userId;
-                    } 
+                    }
                 } catch(error) {
                     reject(error);
                 } finally {
@@ -106,10 +106,10 @@ export default class extends DecoratableMangaScraper {
     private async FetchAPI<T extends JSONElement>(endpoint: string): Promise<T> {
         return FetchJSON<T>(new Request(new URL(endpoint, this.apiURL), {
             headers: {
-                deviceId: this.userInfos.deviceId,
-                token: this.userInfos.token,
-                language: 'en',
-                'user-id': `${this.userInfos.userId}`
+                'Language': 'en',
+                'DeviceId': this.userInfos.deviceId,
+                'User-Id': `${this.userInfos.userId}`,
+                'Token': this.userInfos.token,
             }
         }));
     }
