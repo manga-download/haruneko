@@ -5,14 +5,18 @@ import * as Common from './decorators/Common';
 import { FetchWindowScript } from '../platform/FetchProvider';
 import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
 
-AddAntiScrapingDetection(async (invoke) => {
-    const hasForm = await invoke<boolean>(`(() => {
-        const form = document.querySelector('#rk_redirect');
-        if (!form) return false;
-        form.submit();
-        return true;
-    })()`);
-    return hasForm ? FetchRedirection.Automatic : undefined;
+AddAntiScrapingDetection(async invoke => {
+    return invoke<FetchRedirection>(`
+        (() => {
+            const form = document.querySelector('#rk_redirect');
+            if (form) {
+                setTimeout(() => form.submit(), 500);
+                return ${FetchRedirection.Automatic};
+            } else {
+                return ${FetchRedirection.None};
+            }
+        })();
+    `);
 }, /https:\/\/rncalation\.online\/leer/);
 
 @Common.MangaCSS(/^{origin}\/comics\/[^/]+$/, 'meta[property="og:title"]')
