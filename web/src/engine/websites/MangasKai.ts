@@ -3,7 +3,7 @@ import icon from './MangasKai.webp';
 import { DecoratableMangaScraper, type MangaPlugin, Manga, Chapter, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { FetchJSON, FetchCSS } from '../platform/FetchProvider';
-import * as devalue from 'devalue';
+import { parse } from 'devalue';
 
 type MangasRaw = {
     s: [string | number, string | number, ...any[]];
@@ -52,7 +52,7 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
         const [script] = await FetchCSS<HTMLScriptElement>(new Request(new URL(`/manga/${manga.Identifier}/`, this.URI)), '#__NUXT_DATA__');
-        const { data } = <HydratedChapters>devalue.parse(script.text, {
+        const { data } = <HydratedChapters>parse(script.text, {
             ShallowReactive: (value) => value,
             Reactive: (value) => value,
         });
