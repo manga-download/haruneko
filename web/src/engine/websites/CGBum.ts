@@ -3,7 +3,6 @@ import icon from './CGBum.webp';
 import { type Chapter, DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import * as MangaStream from './decorators/WordPressMangaStream';
-import { RandomText } from '../Random';
 import { FetchWindowPreloadScript } from '../platform/FetchProvider';
 
 @MangaStream.MangaCSS(/^{origin}\/komik\/[^\/]+$/, 'div.comic-info h1')
@@ -21,25 +20,26 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const eventName = RandomText(Math.random() * 8 + 8);
-        const preload = `
-            const nativeJson = Response.prototype.json;
-            Response.prototype.json = async function () {
-                const data = await nativeJson.call(this);
-                if (data?.images) {
-                    debugger;
-                    setInterval(() => window.dispatchEvent(new CustomEvent('${eventName}', { detail: data })), 250);
+        const eventName = crypto.randomUUID();
+        const images = await FetchWindowPreloadScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), `
+            JSON.parse = new Proxy(JSON.parse, {
+                apply(target, thisArg, argArray) {
+                    const result = Reflect.apply(target, thisArg, argArray);
+                    try{
+                        if (Array.isArray(result) && result.length === 3 && Array.isArray(result[0]) && Array.isArray(result[1]) && /[a-z0-9]+/.test(result[2])) {
+                            const base = result[0];
+                            const images = result[1].map(path => base + path[1]);
+                            setInterval(() => window.dispatchEvent(new CustomEvent('${eventName}', { detail: images })), 250);
+                        }
+                    } catch {}
+                    return result;
                 }
-                return data;
-            };
-        `;
-        const script = `
-            new Promise(resolve => {
-                window.addEventListener('${eventName}', event => resolve(event.detail.images), { once: true });
             });
-        `;
-
-        const images = await FetchWindowPreloadScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), preload, script, 0, 30_000);
-        return images.map(image => new Page(this, chapter, new URL(image, this.URI)));
+        `, `
+            new Promise(resolve => {
+                window.addEventListener('${eventName}', event => resolve(event.detail), { once: true });
+            });
+        `, 0, 30_000);
+        return images.map(image => new Page(this, chapter, new URL(image, this.URI)), { Referer: this.URI.href });
     }
 }
