@@ -203,7 +203,6 @@ export { default as HentaiTokyo } from './HentaiTokyo';
 export { default as HentaiXYuri } from './HentaiXYuri';
 export { default as HentaiZone } from './HentaiZone';
 export { default as HerosWebNew } from './HerosWebNew';
-export { default as HijalaScans } from './HijalaScans';
 export { default as Hiperdex } from './Hiperdex';
 export { default as Hipertoon } from './Hipertoon';
 export { default as Hitomi } from './Hitomi';
