@@ -1,9 +1,9 @@
 import { Tags } from '../Tags';
 import icon from './NicoManga.webp';
-import { FetchRegex, FetchWindowScript } from '../platform/FetchProvider';
-import { Chapter, DecoratableMangaScraper, type Manga, Page } from '../providers/MangaPlugin';
+import { FetchJSON, FetchNextJS, FetchWindowScript } from '../platform/FetchProvider';
+import { Chapter, DecoratableMangaScraper, Manga, type MangaPlugin, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { queryMangas, CleanTitle } from './templates/FlatManga';
+import { CleanTitle } from './templates/FlatManga';
 import { GetBytesFromUTF8, GetUTF8FromBytes } from '../BufferEncoder';
 
 function ClipBoardExtractor(element: HTMLElement, uri: URL) {
@@ -13,7 +13,17 @@ function ClipBoardExtractor(element: HTMLElement, uri: URL) {
     };
 }
 
-type JSONManga = {
+type JSONMangas = {
+    n: string;
+    ur: string;
+}[];
+
+type ChaoticAnswer = {
+    chaotic_payload: string;
+    items?: string | JSONMangas;
+};
+
+type JSONChapters = {
     chapters_list: {
         chapter: string;
         ur: string;
@@ -25,8 +35,6 @@ type JSONPages = {
 };
 
 @Common.MangaCSS(/^{origin}\/manga\d+\/[^/]+\.html$/, 'title', ClipBoardExtractor)
-@Common.MangasMultiPageCSS<HTMLAnchorElement>(queryMangas, Common.PatternLinkGenerator('/manga-list.html?p={page}'), 0, anchor => ({ id: anchor.pathname, title: CleanTitle(anchor.text) }))
-
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
@@ -42,25 +50,36 @@ export default class extends DecoratableMangaScraper {
         return FetchWindowScript(new Request(this.URI), `window.cookieStore.set('unlock_chapter_guest', '1')`);
     }
 
+    public override async FetchMangas(provider: MangaPlugin): Promise<Manga[]> {
+        //get number of pages
+        const { last_page } = await FetchNextJS<{ last_page: number }>(new Request(new URL('/manga-list.html', this.URI)), data => 'last_page' in data);
+
+        type This = typeof this;
+        return Array.fromAsync(async function* (this: This) {
+            for (let page = 1; page <= last_page; page++) {
+                const { items } = await this.FetchChaotic<ChaoticAnswer>(`/manga-list.html?p=${page}`);
+                const data = typeof items === 'string' ? this.DecryptPayload<JSONMangas>(items, 'NicoManga') : items;
+                const mangas = data.map(({ ur, n }) => new Manga(this, provider, new URL(ur, this.URI).pathname, CleanTitle(n)));
+                yield* mangas;
+            }
+        }.call(this));
+    }
+
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        const result = await this.FetchChaotic<JSONManga>(manga.Identifier, data => typeof data === 'object' && data !== null && 'chapters_list' in data);
-        if (!result) return [];
-        return result.chapters_list.map(({ chapter, ur }) => new Chapter(this, manga, new URL(ur, this.URI).pathname, `Chapter ${chapter}`));
+        const { chaotic_payload } = await this.FetchChaotic<ChaoticAnswer>(manga.Identifier);
+        const { chapters_list } = this.DecryptPayload<JSONChapters>(chaotic_payload, 'NicoMangaX2');
+        return chapters_list.map(({ chapter, ur }) => new Chapter(this, manga, new URL(ur, this.URI).pathname, `Chapter ${chapter}`));
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const result = await this.FetchChaotic<JSONPages>(chapter.Identifier, data => typeof data === 'object' && data !== null && 'images' in data);
-        if (!result) return [];
-        return result.images.map(image => new Page(this, chapter, new URL(image, this.URI)));
+        const { chaotic_payload } = await this.FetchChaotic<ChaoticAnswer>(chapter.Identifier);
+        const { images } = this.DecryptPayload<JSONPages>(chaotic_payload, 'NicoMangaX2');
+        return images.map(image => new Page(this, chapter, new URL(image, this.URI)));
     }
 
-    private async FetchChaotic<T extends JSONElement>(endpoint: string, predicate: (data: JSONElement) => unknown, key: string = 'NicoMangaX2'): Promise<T | null> {
-        const candidates = await FetchRegex(new Request(new URL(endpoint, this.URI)), /([\u4E00-\u9FFF]{10,})/g);
-        for (const candidate of candidates) {
-            const result = this.DecryptPayload<T>(candidate, key);
-            if (result && predicate(result)) return result;
-        }
-        return null;
+    private async FetchChaotic<T extends JSONElement>(endpoint: string): Promise<T> {
+        const { payloadKey } = await FetchNextJS<{ payloadKey: string }>(new Request(new URL(endpoint, this.URI)), data => 'payloadKey' in data);
+        return FetchJSON<T>(new Request(new URL(`./ad-frame/data?k=${payloadKey}`, this.URI)));
     }
 
     private DecryptPayload<T extends JSONElement>(message: string, key: string): T {

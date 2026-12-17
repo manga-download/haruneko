@@ -17,7 +17,7 @@ new TestFixture({
     },
     entry: {
         index: 1,
-        size: 309_205,
+        size: 280_428,
         type: 'image/jpeg'
     }
 }).AssertWebsite();
@@ -39,7 +39,7 @@ new TestFixture({
     },
     entry: {
         index: 1,
-        size: 309_205,
+        size: 280_428,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

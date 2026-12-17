@@ -1,9 +1,8 @@
 import { Tags } from '../Tags';
 import icon from './SoftKomik.webp';
 import * as Common from './decorators/Common';
-import { DecoratableMangaScraper, Manga, type MangaPlugin } from '../providers/MangaPlugin';
-import { FetchJSON, FetchWindowPreloadScript } from '../platform/FetchProvider';
-import { RandomText } from '../Random';
+import { type Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from '../providers/MangaPlugin';
+import { FetchJSON, FetchWindowScript, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import { Delay } from '../BackgroundTimers';
 
 type APIMangas = {
@@ -29,7 +28,7 @@ class DRMProvider {
 
         if (this.#auth?.ex > Date.now()) return;
 
-        const eventName = RandomText(Math.random() * 8 + 8);
+        const eventName = crypto.randomUUID();
         this.#auth = await FetchWindowPreloadScript<TokenData>(new Request(new URL('/komik/list', this.uri)), `
             JSON.parse = new Proxy(JSON.parse, {
                 apply: function(target, thisArg, argArray) {
@@ -41,9 +40,7 @@ class DRMProvider {
                 }
             });
         `, `
-            new Promise(resolve => {
-                window.addEventListener('${eventName}', event => resolve(event.detail), { once: true });
-            });
+            new Promise(resolve => window.addEventListener('${eventName}', event => resolve(event.detail), { once: true }));
         `);
     }
 
@@ -60,9 +57,8 @@ class DRMProvider {
 }
 
 @Common.MangaCSS(/^{origin}\/[^/]+$/, 'div.bg-content.title h1', (element, uri) => ({ id: uri.pathname.split('/').at(-1), title: element.textContent.trim() }))
-@Common.ChaptersSinglePageJS(`[...document.querySelectorAll('div.chapter-list a')].map(el => ({ id: el.pathname, title:el.textContent.trim() }))`, 1500)
-@Common.PagesSinglePageJS(`[...document.querySelectorAll('div.container-img img')].map(img => img.src)`, 2500)
-@Common.ImageAjax(true)
+@Common.ChaptersSinglePageJS(`[...document.querySelectorAll('div.chapter-list a')].map(anchor => ({ id: anchor.pathname, title: anchor.textContent.trim() }))`, 1500)
+@Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
     #drm: DRMProvider = new DRMProvider(this.URI, new URL('https://v2.softdevices.my.id/'));
@@ -85,5 +81,21 @@ export default class extends DecoratableMangaScraper {
                 await Delay(1000);
             }
         }.call(this));
+    }
+
+    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const images = await FetchWindowScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), `
+            new Promise(resolve => {
+                setInterval(() => {
+                    const images = document.querySelectorAll('div[data-reader-page-index] img[src^="http"]');
+                    if(images.length < document.querySelectorAll('div[data-reader-page-index]').length) {
+                        document.querySelector('div[data-reader-page-index]:last-of-type').scrollIntoView();
+                    } else {
+                        resolve([...images].map(({ src }) => src));
+                    }
+                }, 50);
+            });
+        `, 2500);
+        return images.map(src => new Page(this, chapter, new URL(src), { Referer: this.URI.href }));
     }
 }

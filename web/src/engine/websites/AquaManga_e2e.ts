@@ -6,17 +6,17 @@ new TestFixture({
         title: 'AquaManga'
     },
     container: {
-        url: 'https://aquareader.org/manga/only-for-love/',
+        url: 'https://aquamanga.io/manga/only-for-love/',
         id: JSON.stringify({ slug: '/manga/only-for-love/' }),
         title: 'Only for Love'
     },
     child: {
-        id: '/manga/only-for-love/only-for-love/ch-53-chapter-53/',
-        title: 'Ch. 53 - Chapter 53'
+        id: '/manga/only-for-love/only-for-love/chapter-53/',
+        title: 'Chapter 53'
     },
     entry: {
         index: 0,
-        size: 484_245,
-        type: 'image/jpeg'
+        size: 475_292,
+        type: 'image/webp'
     }
 }).AssertWebsite();

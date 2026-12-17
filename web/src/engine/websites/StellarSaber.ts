@@ -56,11 +56,24 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchPages(chapter: Chapter): Promise<Page<KeyData>[]> {
         const { nonce, images, chapterId } = await FetchWindowScript<PagesData>(new Request(new URL(chapter.Identifier, this.URI)), `
-            new Promise( resolve => {
-                const images = [...document.querySelectorAll('img[data-cdn-url]')].map(el=> el.dataset.cdnUrl);
-                resolve( { images, nonce : flavorReaderData.cdnNonce, chapterId : flavorReaderData.chapterId });
+            new Promise( async resolve => {
+                document.body.dispatchEvent(new MouseEvent('mouseover', {
+                  view: window,
+                  bubbles: true,
+                  cancelable: true,
+                  clientX: 0,
+                  clientY: 0
+                }));
+                try {
+                    const interval = setInterval(() => {
+                        if (typeof flavorReaderData !== 'undefined') {
+                            clearInterval(interval);
+                            const images = [...document.querySelectorAll('img[data-cdn-url]')].map(el=> el.dataset.cdnUrl);
+                            resolve( { images, nonce : flavorReaderData.cdnNonce, chapterId : flavorReaderData.chapterId });                    }
+                    }, 200);
+                } catch {};
             })
-        `, 1000);
+        `, 500);
         const { data: { key } } = await FetchJSON<{ data: { key: string; } }>(new Request(new URL('/wp-admin/admin-ajax.php', this.URI), {
             method: 'POST',
             headers: {

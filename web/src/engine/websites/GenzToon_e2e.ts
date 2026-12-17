@@ -6,14 +6,13 @@ new TestFixture({
         title: 'GenzToon'
     },
     container: {
-        url: 'https://genztoons.org/series/a-bad-person/',
-        id: '/series/a-bad-person/',
+        url: 'https://genztoons.net/a-bad-person',
+        id: '/a-bad-person',
         title: 'A Bad Person'
     },
     child: {
-        id: '/chapter/7e80e1ac248-96457646279/',
+        id: '/a-bad-person-chapter-120',
         title: 'Chapter 120',
-        timeout: 10000
     },
     entry: {
         index: 0,

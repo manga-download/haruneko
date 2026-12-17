@@ -1,19 +1,16 @@
 import { Tags } from '../Tags';
 import icon from './BakaMH.webp';
 import { Exception } from '../Error';
-import { FetchCSS, FetchHTML } from '../platform/FetchProvider';
+import { FetchCSS } from '../platform/FetchProvider';
 import { WebsiteResourceKey as R } from '../../i18n/ILocale';
-import { type Chapter, DecoratableMangaScraper, Manga, type MangaPlugin, Page } from '../providers/MangaPlugin';
+import { Chapter, DecoratableMangaScraper, Manga, type MangaPlugin, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { FetchChaptersCSS, type MangaID } from './decorators/WordPressMadara';
-import * as Madara from './decorators/WordPressMadara';
 
-@Madara.MangasMultiPageAJAX()
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
     public constructor() {
-        super('bakamh', 'BakaMH', 'https://bakamh.com', Tags.Media.Manhwa, Tags.Language.Chinese, Tags.Source.Aggregator);
+        super('bakamh', 'MiwuMH', 'https://miwumh.com', Tags.Media.Manhwa, Tags.Language.Chinese, Tags.Source.Aggregator);
     }
 
     public override get Icon() {
@@ -21,42 +18,43 @@ export default class extends DecoratableMangaScraper {
     }
 
     public ValidateMangaURL(url: string): boolean {
-        return new RegExpSafe(`${this.URI.origin}/manga/[^/]+/$`).test(url);
+        return new RegExpSafe(`${this.URI.origin}/manhwa/[^/]+/$`).test(url);
+    }
+
+    public override async FetchMangas(provider: MangaPlugin): Promise<Manga[]> {
+        type This = typeof this;
+        return Array.fromAsync(async function* (this: This) {
+            for (let page = 1, run = true; run; page++) {
+                const elements = await this.FetchCSS<HTMLAnchorElement>(`/manhwa/page/${page}/`, 'h3.mkjp-sr__title a');
+                const mangas = elements.map(element => new Manga(this, provider, element.pathname, element.textContent.trim()));
+                mangas.length > 0 ? yield* mangas : run = false;
+            }
+        }.call(this));
     }
 
     public async FetchManga(provider: MangaPlugin, url: string): Promise<Manga> {
-        const uri = new URL(url);
-        const data = await FetchHTML(new Request(uri, {
-            headers: {
-                'Sec-Fetch-Mode': 'navigate'
-            }
-        }));
-        return new Manga(this, provider, JSON.stringify({
-            post: data.querySelector<HTMLInputElement>('input.rating-post-id').value,
-            slug: uri.pathname
-        }), data.querySelector<HTMLElement>('ol.breadcrumb li:last-of-type a').textContent.trim());
+        const [element] = await this.FetchCSS<HTMLAnchorElement>(url, 'ol.breadcrumb li:last-of-type a');
+        return new Manga(this, provider, element.pathname, element.textContent.trim());
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        const { slug } = JSON.parse(manga.Identifier) as MangaID;
-        const chapters = await FetchChaptersCSS.call(this, manga, new Request(new URL(slug, this.URI), {
-            headers: {
-                'Sec-Fetch-Mode': 'navigate'
-            }
-        }), 'div.listing-chapters_main li a');
-        if (!chapters.length) {
-            throw new Exception(R.Plugin_Common_Chapter_InvalidError);
-        } else {
-            return chapters;
-        }
+        const elements = await this.FetchCSS<HTMLAnchorElement>(manga.Identifier, 'li.mkjp-chapter a:not(.mkjp-chapter__thumb)');
+        return elements.map(element => new Chapter(this, manga, element.pathname, element.textContent.trim()));
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const elements = await FetchCSS<HTMLImageElement>(new Request(new URL(chapter.Identifier, this.URI), {
+        const elements = await this.FetchCSS<HTMLImageElement>(chapter.Identifier, 'div.reading-content div.page-break img');
+        if (elements.length === 0) {
+            throw new Exception(R.Plugin_Common_Chapter_UnavailableError);
+        }
+        return elements.map(element => new Page(this, chapter, new URL(element.dataset.src, this.URI), { Referer: this.URI.href }));
+    }
+
+    private async FetchCSS<T extends HTMLElement>(endpoint: string, selector: string): Promise<T[]> {
+        return FetchCSS<T>(new Request(new URL(endpoint, this.URI), {
             headers: {
                 'Sec-Fetch-Mode': 'navigate',
             }
-        }), 'div.reading-content div.page-break img');
-        return elements.map(element => new Page(this, chapter, new URL(element.dataset.mangaSrc.trim(), this.URI), { Referer: this.URI.href }));
+        }), selector);
     }
 }

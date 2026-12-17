@@ -6,17 +6,18 @@ new TestFixture({
         title: 'Nocturne Summer'
     },
     container: {
-        url: 'https://nocfsb.com/manga/ellie-and-victoria-bitten-by-magic/',
-        id: JSON.stringify({ post: '4069', slug: '/manga/ellie-and-victoria-bitten-by-magic/' }),
-        title: 'Ellie and Victoria - Bitten By Magic'
+        url: 'https://nocfsb.com/manga/luz-dourada-para-voce/',
+        id: JSON.stringify({ post: '14610', slug: '/manga/luz-dourada-para-voce/' }),
+        title: 'Luz dourada para você'
     },
     child: {
-        id: '/manga/ellie-and-victoria-bitten-by-magic/capitulo-17/',
-        title: 'Capitulo 17'
+        id: '/manga/luz-dourada-para-voce/1o-temporada/capitulo-39/',
+        title: 'Capítulo 39 - Fim',
+        timeout: 20_000
     },
     entry: {
         index: 1,
-        size: 161_769,
-        type: 'image/jpeg'
+        size: 238_432,
+        type: 'image/webp'
     }
 }).AssertWebsite();

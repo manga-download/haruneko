@@ -232,6 +232,7 @@ const translations: VariantResource = { // NOTE: Use defaults for missing transl
   FetchProvider_FetchWindow_AlertCaptcha: "crwdns1429:0crwdne1429:0",
   FetchProvider_Fetch_CloudFlareChallenge: "crwdns2164:0{0}crwdne2164:0",
   FetchProvider_Fetch_VercelChallenge: "crwdns2184:0{0}crwdne2184:0",
+  FetchProvider_Fetch_TooManyRequests: "crwdns2267:0crwdne2267:0",
   FetchProvider_Fetch_Forbidden: "crwdns2166:0{0}crwdne2166:0",
   //
   BookmarkPlugin_ConvertToSerializedBookmark_UnsupportedFormatError: "crwdns1626:0crwdne1626:0",
@@ -275,6 +276,7 @@ const translations: VariantResource = { // NOTE: Use defaults for missing transl
   Tags_Language_French: "crwdns2118:0crwdne2118:0",
   Tags_Language_German: "crwdns2120:0crwdne2120:0",
   Tags_Language_Indonesian: "crwdns2122:0crwdne2122:0",
+  Tags_Language_Hungarian: "crwdns2269:0crwdne2269:0",
   Tags_Language_Italian: "crwdns2124:0crwdne2124:0",
   Tags_Language_Japanese: "crwdns2126:0crwdne2126:0",
   Tags_Language_Korean: "crwdns2128:0crwdne2128:0",
