@@ -22,6 +22,18 @@ export namespace Channels {
     };
 
     /**
+     * Supported IPC Channels for accessing the native file system.
+     */
+    export enum FileSystemProvider {
+        PickDirectory = 'FileSystemProvider::PickDirectory',
+        JoinPath = 'FileSystemProvider::JoinPath',
+        GetPathLimit = 'FileSystemProvider::GetPathLimit',
+        CreateDirectory = 'FileSystemProvider::CreateDirectory',
+        IsDirectoryWritable = 'FileSystemProvider::IsDirectoryWritable',
+        WriteFile = 'FileSystemProvider::WriteFile',
+    };
+
+    /**
      * Supported IPC Channels for interacting with the fetch provider.
      */
     export enum FetchProvider {
