@@ -49,7 +49,7 @@ const pageScript = `
         const servers =  rm_h.servers.map(server => server.path.replace(/^\\/\\//, 'https://'));
         const mainserver = servers.shift();
         resolve( rm_h.pics.map(pic => {
-            const picUrl = new URL(rm_h.reader.preparePicUrl(pic.url).replace(/^\\/\\//, 'https://'));
+            const picUrl = new URL(rm_h.reader.preparePicUrl(pic.url), mainserver);
             const mirrors = servers.map(server => new URL(picUrl.pathname + picUrl.search, server).href);
             return { url : new URL(picUrl.pathname + picUrl.search, mainserver).href, mirrors };
         }));
@@ -68,7 +68,6 @@ export async function FetchMangasMultiPageAJAX(this: MangaScraper, provider: Man
     type This = typeof this;
     return Array.fromAsync(async function* (this: This) {
         for (let offset = 0, run = true; run;) {
-            //https://2.mintmanga.one/api/catalog/search?offset=0&limit=500
             await Delay(throttle);
             const { list } = await FetchJSON<APIMangas>(new Request(new URL(`./api/catalog/search?offset=${offset}`, this.URI), {
                 headers: {
@@ -114,7 +113,11 @@ export function PagesSinglePageJS(script = pageScript, delay = 0) {
         Common.ThrowOnUnsupportedDecoratorContext(context);
         return class extends ctor {
             public async FetchPages(this: MangaScraper, chapter: Chapter): Promise<MirroredPage[]> {
-                const request = new Request(new URL(chapter.Identifier, this.URI));
+                const request = new Request(new URL(chapter.Identifier, this.URI), {
+                    headers: {
+                        Referer: this.URI.href
+                    }
+                });
                 const images = await FetchWindowScript<{ url: string, mirrors: string[]; }[]>(request, script, delay);
                 return images.map(({ url, mirrors }) => new Page(this, chapter, new URL(url), { Referer: request.url, Mirrors: mirrors }));
             }

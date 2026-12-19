@@ -21,11 +21,7 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async Initialize(): Promise<void> {
-        this.URI.href = await FetchWindowScript(new Request(this.URI, {
-            headers: {
-                Referer: 'https://3.grouple.co/'
-            }
-        }), 'window.location.origin');
+        this.URI.href = await FetchWindowScript(new Request(this.URI), 'window.location.origin');
         console.log(`Assigned URL '${this.URI}' to ${this.Title}`);
     }
 }
