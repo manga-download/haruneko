@@ -100,7 +100,7 @@ export default class extends DecoratableMangaScraper {
         return FetchJSON(new Request(new URL(endpoint, this.apiURL), {
             headers: {
                 Referer: this.URI.href,
-                'x-mv-client': `DxzbLXG57gF3k8tV`,
+                'x-rbs-33ed4f1d': 'TvLTk859TKhazNb8',
                 'Sec-Fetch-Site': 'same-origin'
             }
         }));

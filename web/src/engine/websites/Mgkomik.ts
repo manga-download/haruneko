@@ -3,15 +3,18 @@ import icon from './Mgkomik.webp';
 import { DecoratableMangaScraper } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 
-@Common.MangaCSS(/^{origin}\/komik\/[^/]+\/$/, 'h1#mangaTitle')
-@Common.MangasMultiPageCSS('div.manga-card div.card-info a.manga-title', Common.PatternLinkGenerator('/komik/?page={page}'))
-@Common.ChaptersSinglePageCSS<HTMLAnchorElement>('ul#chapterList li.chapter-list-item a.chapter-link', undefined, anchor => ({ id: anchor.pathname, title: anchor.querySelector('.chapter-number').textContent.trim() }))
-@Common.PagesSinglePageCSS('div#readingContent img')
+@Common.MangaCSS(/^{origin}\/komik\/[^/]+\/$/, 'h1.d-title')
+@Common.MangasMultiPageCSS('h3.card-title a', Common.PatternLinkGenerator('/search/?page={page}'))
+@Common.ChaptersSinglePageCSS<HTMLAnchorElement>('ul#chList li a', undefined, anchor => ({
+    id: anchor.pathname,
+    title: anchor.querySelector('.ch-name').textContent.trim()
+}))
+@Common.PagesSinglePageCSS('figure.rd-page img')
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
     public constructor() {
-        super('mgkomik', 'MGKOMIK', 'https://web1.mgkomik.cc', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Indonesian, Tags.Source.Aggregator);
+        super('mgkomik', 'MGKOMIK', 'https://one.mgkomik.to', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Indonesian, Tags.Source.Aggregator);
     }
 
     public override get Icon() {

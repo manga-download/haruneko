@@ -1,6 +1,6 @@
 import { Tags } from '../Tags';
 import icon from './JeazScans.webp';
-import { Chapter, DecoratableMangaScraper, type Manga, type Page } from '../providers/MangaPlugin';
+import { Chapter, DecoratableMangaScraper, Page, type Manga } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import type { Priority } from '../taskpool/DeferredTask';
 import { Fetch, FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
@@ -21,7 +21,6 @@ type MangaInfos = {
 @Common.MangasMultiPageCSS<HTMLAnchorElement>('a.directory-card', Common.PatternLinkGenerator('/directorio.php?page={page}'), 0, anchor => ({
     id: `/manga.php${anchor.search}`, title: anchor.querySelector('h3[title]').getAttribute('title').trim()
 }))
-@Common.PagesSinglePageCSS<HTMLImageElement>('div.page-container img', img => img.dataset.src ?? img.src)
 
 export default class extends DecoratableMangaScraper {
 
@@ -40,12 +39,35 @@ export default class extends DecoratableMangaScraper {
         const { id, slug } = await FetchWindowScript<MangaInfos>(new Request(new URL(manga.Identifier, this.URI)), '({ slug: location.pathname, id: MANGA_ID });', 500);
         type This = typeof this;
         return Array.fromAsync(async function* (this: This) {
-            for (let offset = 0, run = true; run; offset+=100 ) {
+            for (let offset = 0, run = true; run;) {
                 const { chapters: chaptersData } = await FetchJSON<APIChapters>(new Request(new URL(`./api_capitulos_manga.php?manga_id=${id}&offset=${offset}&limit=100&orden=desc`, this.URI)));
                 const chapters = chaptersData.map(({ title, number }) => new Chapter(this, manga, `${slug.replace('/manga/', '/leer/')}/capitulo-${number}`, title));
                 chapters.length > 0 ? yield* chapters : run = false;
+                offset += chaptersData.length;
             }
         }.call(this));
+    }
+
+    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const { pages } = await FetchWindowScript<{ pages: { url: string }[] }>(new Request(new URL(chapter.Identifier, this.URI)), `
+            new Promise( async (resolve, reject) => {
+                try {
+                    const{ nonce, url, bits, chapter} = APP_CONFIG.readerTicket;
+                    const counter = await readerTicketPow(nonce, Number(bits) || 0);
+                    const response = await fetch(url, {
+                        method: 'POST',
+                        credentials: 'same-origin',
+                        cache: 'no-store',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        body: JSON.stringify({ chapter , nonce, counter })
+                    });
+                    resolve((await response.json()));
+                } catch(error) {
+                    reject(error);
+                }
+            });
+        `, 500);
+        return pages.map(({ url }) => new Page(this, chapter, new URL(url, this.URI)));
     }
 
     public override async FetchImage(page: Page, priority: Priority, signal: AbortSignal): Promise<Blob> {
