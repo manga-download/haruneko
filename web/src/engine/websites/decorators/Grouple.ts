@@ -56,14 +56,17 @@ const pageScript = `
  * @param script - A script to extract the pages as `{`url: string, mirrors: string[] `}`[]
  * @param delay - An initial delay [ms] before the {@link script} is executed
  */
-export function PagesSinglePageJS(script = pageScript, delay = 0) {
+export function PagesSinglePageJS(script = pageScript, delay = 0, referer?: string) {
     return function DecorateClass<T extends Common.Constructor>(ctor: T, context?: ClassDecoratorContext): T {
         Common.ThrowOnUnsupportedDecoratorContext(context);
         return class extends ctor {
             public async FetchPages(this: MangaScraper, chapter: Chapter): Promise<MirroredPage[]> {
-                const request = new Request(new URL(chapter.Identifier, this.URI));
-                const images = await FetchWindowScript<{ url: string, mirrors: string[]; }[]>(request, script, delay);
-                return images.map(({ url, mirrors }) => new Page(this, chapter, new URL(url), { Referer: request.url, Mirrors: mirrors }));
+                const chapterUrl = new URL(chapter.Identifier, this.URI);
+                const request = new Request(chapterUrl, { headers: referer ? { Referer: referer } : undefined });
+                const images = await FetchWindowScript<{ url: string; mirrors: string[] }[]>(request, script, delay);
+                return images.map(({ url, mirrors }) =>
+                    new Page(this, chapter, new URL(url), { Referer: referer ?? request.url, Mirrors: mirrors })
+                );
             }
         };
     };

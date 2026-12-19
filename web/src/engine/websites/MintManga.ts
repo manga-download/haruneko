@@ -8,7 +8,7 @@ import { FetchWindowScript } from '../platform/FetchProvider';
 @Common.MangaCSS(/^{origin}\/[^/]+$/, Grouple.queryMangaTitle)
 @Common.MangasMultiPageCSS(Grouple.queryMangas, Grouple.MangasLinkGenerator, 0, Common.AnchorInfoExtractor(true))
 @Common.ChaptersSinglePageJS(Grouple.chapterScript, 500)
-@Grouple.PagesSinglePageJS()
+@Grouple.PagesSinglePageJS(undefined, 0, 'https://3.grouple.co/')
 @Grouple.ImageWithMirrors()
 export default class extends DecoratableMangaScraper {
 
@@ -20,8 +20,15 @@ export default class extends DecoratableMangaScraper {
         return icon;
     }
 
-    public override async Initialize(): Promise<void> {
-        this.URI.href = await FetchWindowScript(new Request(this.URI), 'window.location.origin');
-        console.log(`Assigned URL '${this.URI}' to ${this.Title}`);
-    }
+public override async Initialize(): Promise<void> {
+    const request = new Request(this.URI, {
+        headers: {
+            Referer: 'https://3.grouple.co/'
+        }
+    });
+
+    this.URI.href = await FetchWindowScript(request, 'window.location.origin');
+    console.log(`Assigned URL '${this.URI}' to ${this.Title}`);
+}
+
 }
