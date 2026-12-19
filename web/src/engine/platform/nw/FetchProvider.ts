@@ -81,7 +81,6 @@ export default class FetchProviderNW extends FetchProvider {
         if ((<string>result.referer)?.includes(this.appHostname)) delete result.referer;
 
         return {
-            cancel: false,
             requestHeaders: Object.entries(result).map(([name, value]) => ({ name, value })),
         };
     }.bind(this);
@@ -97,7 +96,6 @@ export default class FetchProviderNW extends FetchProvider {
             });
 
         return {
-            cancel: false,
             responseHeaders: result,
         };
     }.bind(this);
