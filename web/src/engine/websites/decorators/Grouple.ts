@@ -56,6 +56,10 @@ const pageScript = `
     });
 `;
 
+/***********************************************
+ ******** Manga List Extraction Methods ********
+ ***********************************************/
+
 export async function FetchMangasMultiPageAJAX(this: MangaScraper, provider: MangaPlugin, throttle = 0): Promise<Manga[]> {
     type This = typeof this;
     return Array.fromAsync(async function* (this: This) {
@@ -84,9 +88,9 @@ export function MangasMultiPageAJAX(throttle = 0) {
     };
 }
 
-/*************************************************
+/******************************************
  ******** Pages Extraction Methods ********
- *************************************************/
+ ******************************************/
 
 /**
  * A class decorator that adds the ability to extract all pages for a given chapter using the given JS {@link script}.
