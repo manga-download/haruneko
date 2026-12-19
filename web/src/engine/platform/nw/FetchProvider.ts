@@ -75,10 +75,10 @@ export default class FetchProviderNW extends FetchProvider {
         }
 
         // Remove cookie header when empty
-        if (!(<string>result.cookie)?.trim()) delete result.cookie;
+        if (!result.cookie?.trim()) delete result.cookie;
         // Prevent leaking HakuNeko's host in certain headers
-        if ((<string>result.origin)?.includes(this.appHostname)) delete result.origin;
-        if ((<string>result.referer)?.includes(this.appHostname)) delete result.referer;
+        if (result.origin?.includes(this.appHostname)) delete result.origin;
+        if (result.referer?.includes(this.appHostname)) delete result.referer;
 
         return {
             requestHeaders: Object.entries(result).map(([name, value]) => ({ name, value })),
