@@ -1,12 +1,22 @@
 // Grouple.co russian website family
-import { Fetch, FetchWindowScript } from '../../platform/FetchProvider';
-import { type MangaScraper, type MangaPlugin, type Chapter, Page } from '../../providers/MangaPlugin';
+import { Delay } from '../../BackgroundTimers';
+import { Fetch, FetchJSON, FetchWindowScript } from '../../platform/FetchProvider';
+import { type MangaScraper, type MangaPlugin, type Chapter, Page, Manga } from '../../providers/MangaPlugin';
 import { type Priority } from '../../taskpool/DeferredTask';
 import * as Common from './Common';
 
 export type MirroredPage = Page<{
     Mirrors: string[];
 }>;
+
+type APIMangas = {
+    list: {
+        name: string;
+        elementId: {
+            linkName: string;
+        }
+    }[];
+};
 
 export const queryMangas = 'div.tile div.desc h3 a';
 export const queryMangaTitle = 'meta[itemprop = "name"]';
@@ -39,16 +49,48 @@ const pageScript = `
         const servers =  rm_h.servers.map(server => server.path.replace(/^\\/\\//, 'https://'));
         const mainserver = servers.shift();
         resolve( rm_h.pics.map(pic => {
-            const picUrl = new URL(rm_h.reader.preparePicUrl(pic.url).replace(/^\\/\\//, 'https://'));
+            const picUrl = new URL(rm_h.reader.preparePicUrl(pic.url), mainserver);
             const mirrors = servers.map(server => new URL(picUrl.pathname + picUrl.search, server).href);
             return { url : new URL(picUrl.pathname + picUrl.search, mainserver).href, mirrors };
         }));
     });
 `;
 
-/*************************************************
+/***********************************************
+ ******** Manga List Extraction Methods ********
+ ***********************************************/
+
+export async function FetchMangasMultiPageAJAX(this: MangaScraper, provider: MangaPlugin, throttle = 0): Promise<Manga[]> {
+    type This = typeof this;
+    return Array.fromAsync(async function* (this: This) {
+        for (let offset = 0, run = true; run;) {
+            await Delay(throttle);
+            const { list } = await FetchJSON<APIMangas>(new Request(new URL(`./api/catalog/search?offset=${offset}`, this.URI), {
+                headers: {
+                    Referer: this.URI.href
+                }
+            }));
+            const mangas = list.map(({ elementId: { linkName }, name }) => new Manga(this, provider, `/${linkName}`, name));
+            mangas.length > 0 ? yield* mangas : run = false;
+            offset += list.length;
+        }
+    }.call(this));
+}
+
+export function MangasMultiPageAJAX(throttle = 0) {
+    return function DecorateClass<T extends Common.Constructor>(ctor: T, context?: ClassDecoratorContext): T {
+        Common.ThrowOnUnsupportedDecoratorContext(context);
+        return class extends ctor {
+            public async FetchMangas(this: MangaScraper, provider: MangaPlugin): Promise<Manga[]> {
+                return FetchMangasMultiPageAJAX.call(this, provider, throttle);
+            }
+        };
+    };
+}
+
+/******************************************
  ******** Pages Extraction Methods ********
- *************************************************/
+ ******************************************/
 
 /**
  * A class decorator that adds the ability to extract all pages for a given chapter using the given JS {@link script}.
@@ -61,7 +103,11 @@ export function PagesSinglePageJS(script = pageScript, delay = 0) {
         Common.ThrowOnUnsupportedDecoratorContext(context);
         return class extends ctor {
             public async FetchPages(this: MangaScraper, chapter: Chapter): Promise<MirroredPage[]> {
-                const request = new Request(new URL(chapter.Identifier, this.URI));
+                const request = new Request(new URL(chapter.Identifier, this.URI), {
+                    headers: {
+                        Referer: this.URI.href
+                    }
+                });
                 const images = await FetchWindowScript<{ url: string, mirrors: string[]; }[]>(request, script, delay);
                 return images.map(({ url, mirrors }) => new Page(this, chapter, new URL(url), { Referer: request.url, Mirrors: mirrors }));
             }
@@ -76,7 +122,7 @@ export function PagesSinglePageJS(script = pageScript, delay = 0) {
 export async function FetchImageWithMirrors(this: MangaScraper, page: MirroredPage, priority: Priority, signal: AbortSignal, detectMimeType = false): Promise<Blob> {
     return this.imageTaskPool.Add(async () => {
         const errors: Error[] = [];
-        for (const uri of [ page.Link, ...page.Parameters.Mirrors ]) {
+        for (const uri of [page.Link, ...page.Parameters.Mirrors]) {
             //if (signal.aborted) throw new DOMException(undefined, 'AbortError');
             try {
                 const response = await Fetch(new Request(uri, { signal: signal, headers: { Referer: page.Parameters.Referer } }));
