@@ -66,8 +66,8 @@ export default class FetchProviderNW extends FetchProvider {
         const result = Object.fromEntries(all.filter(([name]) => !IsConcealed(name)).map(([name, value]) => [name.toLowerCase(), value]));
         const replacements = Object.fromEntries(all.filter(([name]) => IsConcealed(name)).map(([name, value]) => [GetRevealedHeaderName(name), value]));
         replacements.cookie = MergeCookiesIntoHeader(
-            ParseCookiesFromHeader(<string>result.cookie ?? ''),
-            ParseCookiesFromHeader(<string>replacements.cookie ?? ''),
+            ParseCookiesFromHeader(result.cookie ?? ''),
+            ParseCookiesFromHeader(replacements.cookie ?? ''),
         );
 
         for (const name in replacements) {
