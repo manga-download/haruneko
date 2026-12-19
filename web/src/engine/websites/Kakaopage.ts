@@ -75,12 +75,12 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const { viewer_data } = await this.FetchAPI<APIPages>(`./v1/viewer/data?series_id=${chapter.Parent.Identifier}&product_id=${chapter.Identifier}`);
-        if (!viewer_data?.imageDownloadData) {
+        try {
+            const { viewer_data: { imageDownloadData: { files, isEncrypted } } } = await this.FetchAPI<APIPages>(`./v1/viewer/data?series_id=${chapter.Parent.Identifier}&product_id=${chapter.Identifier}`);
+            return files.map(({ secureUrl, decryptKey }) => new Page<PageKey>(this, chapter, new URL(secureUrl), { key: isEncrypted ? decryptKey : undefined }));
+        } catch {
             throw new Exception(R.Plugin_Common_Chapter_UnavailableError);
         }
-        const { imageDownloadData: { files, isEncrypted } } = viewer_data;
-        return files.map(({ secureUrl, decryptKey }) => new Page<PageKey>(this, chapter, new URL(secureUrl), { key: isEncrypted ? decryptKey : undefined }));
     }
 
     public override async FetchImage(page: Page<PageKey>, priority: Priority, signal: AbortSignal): Promise<Blob> {
