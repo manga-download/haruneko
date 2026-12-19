@@ -84,18 +84,18 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const images = await FetchWindowScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), `
+        const request = new Request(new URL(chapter.Identifier, this.URI));
+        const images = await FetchWindowScript<string[]>(request, `
             new Promise(resolve => {
-                setInterval(() => {
-                    const images = document.querySelectorAll('div[data-reader-page-index] img[src^="http"]');
-                    if(images.length < document.querySelectorAll('div[data-reader-page-index]').length) {
-                        document.querySelector('div[data-reader-page-index]:last-of-type').scrollIntoView();
-                    } else {
-                        resolve([...images].map(({ src }) => src));
-                    }
-                }, 50);
+                const containers = document.body.querySelectorAll('div[data-reader-page-index]');
+                // TODO: Scroll will not work in NW when window is hidden
+                setInterval(() => window.scrollBy({ top: 768, left: 0, behavior: 'instant' }), 25);
+                setInterval(async () => {
+                    const images = document.body.querySelectorAll('div[data-reader-page-index] img[src]:not([src=""])');
+                    if (images.length === containers.length) resolve([...images].map(({ src }) => src));
+                }, 250);
             });
         `, 2500);
-        return images.map(src => new Page(this, chapter, new URL(src), { Referer: this.URI.href }));
+        return images.map(link => new Page(this, chapter, new URL(link), { Referer: request.url }));
     }
 }
