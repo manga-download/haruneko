@@ -147,12 +147,7 @@ export default class extends DecoratableMangaScraper {
                         if (token) keys.prefix = token.split('.')[0];
                         publish();
                     };
-                    window.fetch = new Proxy(window.fetch, {
-                        apply(target, thisArg, args) {
-                            inspectURL(args[0]);
-                            return Reflect.apply(target, thisArg, args);
-                        }
-                    });
+
                     XMLHttpRequest.prototype.open = new Proxy(XMLHttpRequest.prototype.open, {
                         apply(target, thisArg, args) {
                             inspectURL(args[1]);
