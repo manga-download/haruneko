@@ -131,6 +131,16 @@ describe('FetchProvider', () => {
             });
         });
 
+        it('Should preserve duplicate and empty cookies on ordinary browser requests', async () => {
+            const fixture = new TestFixture();
+            const cookie = 'session=path-specific; session=domain-wide; empty=; value=a=b';
+            const actual = await fixture.InvokeOnBeforeSendHeaders({
+                url: 'https://mangas.net',
+                requestHeaders: { Cookie: cookie }
+            });
+            expect(actual).toStrictEqual({ requestHeaders: { cookie } });
+        });
+
         it('Should apply cookies from prefixed header', async () => {
             const fixture = new TestFixture();
             const actual = await fixture.InvokeOnBeforeSendHeaders({
