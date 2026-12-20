@@ -8,11 +8,11 @@ import * as Common from './decorators/Common';
 @MangaStream.MangasSinglePageCSS('div.cpp div.daftarkartun div.jdlbar ul li a.tip', '/daftar-komik/?list')
 @MangaStream.ChaptersSinglePageCSS('div.eps_lst ul li span.lchx a')
 @MangaStream.PagesSinglePageCSS([], 'div#anjay_ini_id_kh img:not(noscript img)')
-@Common.ImageElement(false)
+@Common.ImageElement(true)
 export default class extends DecoratableMangaScraper {
 
     public constructor() {
-        super('bacakomik', 'BacaKomik', 'https://bacakomik.my', Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Indonesian, Tags.Source.Aggregator);
+        super('bacakomik', 'BacaKomik', 'https://bacakomik.cx', Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Indonesian, Tags.Source.Aggregator);
     }
 
     public override get Icon() {

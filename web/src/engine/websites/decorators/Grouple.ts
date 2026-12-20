@@ -56,14 +56,10 @@ const pageScript = `
     });
 `;
 
-/**
- * An extension method for extracting multiple mangas from a range of pages using the given CSS {@link query}.
- * The range begins with 1 and is incremented until no more new mangas can be extracted.
- * This method utilizes the HTML pages provided by the **WordPress Admin AJAX endpoint** to extract the mangas.
- * @param this - A reference to the {@link MangaScraper} instance which will be used as context for this method
- * @param provider - A reference to the {@link MangaPlugin} which shall be assigned as parent for the extracted mangas
- * @param throttle - A delay [ms] for each request (only required for rate-limited websites)
- */
+/***********************************************
+ ******** Manga List Extraction Methods ********
+ ***********************************************/
+
 export async function FetchMangasMultiPageAJAX(this: MangaScraper, provider: MangaPlugin, throttle = 0): Promise<Manga[]> {
     type This = typeof this;
     return Array.fromAsync(async function* (this: This) {
@@ -81,12 +77,6 @@ export async function FetchMangasMultiPageAJAX(this: MangaScraper, provider: Man
     }.call(this));
 }
 
-/**
- * A class decorator that adds the ability to extract multiple mangas from a range of pages using the given CSS {@link query}.
- * The range begins with 1 and is incremented until no more new mangas can be extracted.
- * This decorator utilizes the HTML pages provided by the **WordPress Admin AJAX endpoint** to extract the mangas.
- * @param throttle - A delay [ms] for each request (only required for rate-limited websites)
- */
 export function MangasMultiPageAJAX(throttle = 0) {
     return function DecorateClass<T extends Common.Constructor>(ctor: T, context?: ClassDecoratorContext): T {
         Common.ThrowOnUnsupportedDecoratorContext(context);
@@ -98,9 +88,9 @@ export function MangasMultiPageAJAX(throttle = 0) {
     };
 }
 
-/*************************************************
+/******************************************
  ******** Pages Extraction Methods ********
- *************************************************/
+ ******************************************/
 
 /**
  * A class decorator that adds the ability to extract all pages for a given chapter using the given JS {@link script}.
