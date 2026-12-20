@@ -1,9 +1,9 @@
+import * as Devalue from 'devalue';
 import { Tags } from '../Tags';
 import icon from './MangasKai.webp';
 import { DecoratableMangaScraper, type MangaPlugin, Manga, Chapter, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { FetchJSON, FetchCSS } from '../platform/FetchProvider';
-import { parse } from 'devalue';
 
 type MangasRaw = {
     s: [string | number, string | number, ...any[]];
@@ -45,14 +45,13 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchMangas(provider: MangaPlugin): Promise<Manga[]> {
-        //[0]: manga id        [1]: manga title        [2]: manga slug
         const { s: mangas } = await FetchJSON<MangasRaw>(new Request(new URL(`./oeuvres`, this.apiURL)));
         return mangas.map(manga => new Manga(this, provider, `${manga[2]}`, `${manga[1]}`));
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
         const [script] = await FetchCSS<HTMLScriptElement>(new Request(new URL(`/manga/${manga.Identifier}/`, this.URI)), '#__NUXT_DATA__');
-        const { data } = <HydratedChapters>parse(script.text, {
+        const { data } = <HydratedChapters>Devalue.parse(script.text, {
             ShallowReactive: (value) => value,
             Reactive: (value) => value,
         });

@@ -24,126 +24,36 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const data = await FetchWindowPreloadScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), ` 
-			(() => {
-
-				function concealConstructor(obj, key, constructHandler) {
-					const original = obj[key];
-
-					function toString() {
-						return 'function ' + (original.name || key) + '() { [native code] }';
-					}
-					Object.defineProperty(toString, 'toString', {
-						value: toString,
-						writable: false,
-						enumerable: false
-					});
-					Object.defineProperty(toString, 'prototype', {
-						value: undefined,
-						writable: false,
-						enumerable: false
-					});
-
-					obj[key] = new Proxy(original, {
-						get(target, prop, receiver) {
-							if (prop === 'toString') return toString;
-							const value = Reflect.get(target, prop, receiver);
-							return typeof value === 'function' ? value.bind(target) : value;
-						},
-						construct(target, args, newTarget) {
-							return constructHandler(target, args, newTarget);
-						}
-					});
-				}
-
-				concealConstructor(window, 'IntersectionObserver', (target, args, newTarget) => {
-					const callback = args[0];
-					const options = args[1];
-					const elements = new Set();
-
-					const nativeObserver = Reflect.construct(target, args, newTarget);
-					const customInstance = {
-						observe(element) {
-							const isTargetDiv = element && element.tagName === 'DIV' && element.classList.contains('protected-content');
-
-							if (isTargetDiv) {
-								elements.add(element);
-
-								setTimeout(() => {
-									if (elements.has(element)) {
-										callback([{
-											target: element,
-											isIntersecting: true,
-											intersectionRatio: 1,
-											boundingClientRect: element.getBoundingClientRect ? element.getBoundingClientRect() : {},
-											intersectionRect: element.getBoundingClientRect ? element.getBoundingClientRect() : {},
-											rootBounds: options && options.root ? options.root.getBoundingClientRect() : null,
-											time: performance.now()
-										}], proxyInstance);
-									}
-								}, 0);
-							} else {
-								nativeObserver.observe(element);
-							}
-						},
-
-						unobserve(element) {
-							elements.delete(element);
-							nativeObserver.unobserve(element);
-						},
-
-						disconnect() {
-							elements.clear();
-							nativeObserver.disconnect();
-						},
-
-						get root() {
-							return nativeObserver.root;
-						},
-						get rootMargin() {
-							return nativeObserver.rootMargin;
-						},
-						get thresholds() {
-							return nativeObserver.thresholds;
-						}
-					};
-
-					// Proxy the instance to forward any other methods/properties and preserve prototype chain
-					const proxyInstance = new Proxy(customInstance, {
-						get(targetObj, prop, receiver) {
-							if (prop in targetObj) {
-								const val = Reflect.get(targetObj, prop, receiver);
-								return typeof val === 'function' ? val.bind(targetObj) : val;
-							}
-							const val = Reflect.get(nativeObserver, prop, receiver);
-							return typeof val === 'function' ? val.bind(nativeObserver) : val;
-						},
-						getPrototypeOf() {
-							return target.prototype;
-						}
-					});
-
-					return proxyInstance;
-				});
-			})();
-
+        const images = await FetchWindowPreloadScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), `
+            (() => {
+            	window.IntersectionObserver = class IntersectionObserver extends window.IntersectionObserver {
+            		constructor(callback, options) {
+            			super(callback, options);
+                        this._callback = callback;
+            		}
+                    observe(element) {
+                        super.observe(element);
+                        this._callback([{
+           					target: element,
+           					isIntersecting: true,
+           					intersectionRatio: (Math.random() + 2) / 3,
+           					boundingClientRect: {},
+           					intersectionRect: {},
+           					rootBounds: null,
+           					time: performance.now()
+                        }], this);
+                    };
+            	};
+            })();
         `, `
-        new Promise(resolve => {
-            const intervalId = setInterval(() => {
-            const divs = [...document.querySelectorAll('div.protected-content div.protected-content')];
-
-           const sources = divs.map(div => {
-                const img = div.querySelector('img');
-                return img ? img.src : '';
-            });
-
-            // Check if all images are loaded
-            if (!sources.some(src => src === '')) {
-                clearInterval(intervalId);
-                resolve(sources);
-            }
-        }, 200);
-       })`, 1500);
-        return data.map(src => new Page(this, chapter, new URL(src, this.URI)));
+            new Promise(resolve => {
+                const containers = document.body.querySelectorAll('div[data-index]');
+                setInterval(() => {
+                    const images = document.body.querySelectorAll('div[data-index] img[data-nimg]:not([src=""])');
+                    if (images.length === containers.length) resolve([...images].map(({ src }) => src));
+                }, 250);
+           });
+       `, 2500);
+        return images.map(link => new Page(this, chapter, new URL(link, this.URI)));
     }
 }

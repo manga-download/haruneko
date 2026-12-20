@@ -1,12 +1,9 @@
-import CryptoJS from 'crypto-js';
 import { Tags } from '../Tags';
 import icon from './SoftKomik.webp';
 import * as Common from './decorators/Common';
 import { type Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from '../providers/MangaPlugin';
-import { FetchJSON, FetchNextProps, FetchWindowPreloadScript } from '../platform/FetchProvider';
+import { FetchJSON, FetchWindowScript, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import { Delay } from '../BackgroundTimers';
-import type { MirroredPage } from './decorators/Grouple';
-import * as Grouple from './decorators/Grouple';
 
 type APIMangas = {
     data: {
@@ -19,10 +16,6 @@ type TokenData = {
     token: string;
     sign: string;
     ex: number;
-};
-
-type JSONPages = {
-    imgList: string[];
 };
 
 class DRMProvider {
@@ -47,9 +40,7 @@ class DRMProvider {
                 }
             });
         `, `
-            new Promise(resolve => {
-                window.addEventListener('${eventName}', event => resolve(event.detail), { once: true });
-            });
+            new Promise(resolve => window.addEventListener('${eventName}', event => resolve(event.detail), { once: true }));
         `);
     }
 
@@ -66,8 +57,8 @@ class DRMProvider {
 }
 
 @Common.MangaCSS(/^{origin}\/[^/]+$/, 'div.bg-content.title h1', (element, uri) => ({ id: uri.pathname.split('/').at(-1), title: element.textContent.trim() }))
-@Common.ChaptersSinglePageJS(`[...document.querySelectorAll('div.chapter-list a')].map(el => ({ id: el.pathname, title:el.textContent.trim() }))`, 1500)
-@Grouple.ImageWithMirrors(true)
+@Common.ChaptersSinglePageJS(`[...document.querySelectorAll('div.chapter-list a')].map(anchor => ({ id: anchor.pathname, title: anchor.textContent.trim() }))`, 1500)
+@Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
     #drm: DRMProvider = new DRMProvider(this.URI, new URL('https://v2.softdevices.my.id/'));
@@ -92,14 +83,19 @@ export default class extends DecoratableMangaScraper {
         }.call(this));
     }
 
-    // TODO: Consider uing FetchBrowser as done in other websites to get rid of CryptoJS dependency
-    public override async FetchPages(chapter: Chapter): Promise<MirroredPage[]> {
-        const hosts = ['https://psy1.komik.im', 'https://image.komik.im/softkomik'];
-        const { _stk } = await FetchNextProps<{ _stk: string; }>(new Request(new URL(chapter.Identifier, this.URI)));
-        const { imgList } = <JSONPages>JSON.parse(CryptoJS.AES.decrypt(_stk, 'nYTInq9MwR4pWa8yeXtu/2iO3t9nGP65WHpWEvqpEdU=', { hasher: CryptoJS.algo.MD5 }).toString(CryptoJS.enc.Utf8));
-        return imgList.map(src => {
-            const [main, mirror] = hosts.map(host => new URL(`${host}/${src}?id=T4Kmwztku`));
-            return new Page(this, chapter, main, { Mirrors: [mirror.href], Referer: this.URI.href });
-        });
+    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const request = new Request(new URL(chapter.Identifier, this.URI));
+        const images = await FetchWindowScript<string[]>(request, `
+            new Promise(resolve => {
+                const containers = document.body.querySelectorAll('div[data-reader-page-index]');
+                // TODO: Scroll will not work in NW when window is hidden
+                setInterval(() => window.scrollBy({ top: 768, left: 0, behavior: 'instant' }), 25);
+                setInterval(async () => {
+                    const images = document.body.querySelectorAll('div[data-reader-page-index] img[src]:not([src=""])');
+                    if (images.length === containers.length) resolve([...images].map(({ src }) => src));
+                }, 250);
+            });
+        `, 2500);
+        return images.map(link => new Page(this, chapter, new URL(link), { Referer: request.url }));
     }
 }

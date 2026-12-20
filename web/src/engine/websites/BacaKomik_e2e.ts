@@ -6,7 +6,7 @@ new TestFixture({
         title: 'BacaKomik'
     },
     container: {
-        url: 'https://bacakomik.my/komik/tokyo卍revengers/',
+        url: 'https://bacakomik.cx/komik/tokyo卍revengers/',
         id: encodeURI('/komik/tokyo卍revengers/'),
         title: 'Tokyo卍Revengers'
     },

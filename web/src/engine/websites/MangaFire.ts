@@ -1,16 +1,22 @@
 import { Tags } from '../Tags';
 import icon from './MangaFire.webp';
-import { FetchJSON } from '../platform/FetchProvider';
+import { Fetch, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import { DecoratableMangaScraper, Manga, Chapter, Page, type MangaPlugin } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { GetBytesFromBase64, GetBytesFromUTF8, GetURLBase64FromBytes } from '../BufferEncoder';
+import { GetBytesFromHex, GetBytesFromUTF8, GetURLBase64FromBytes } from '../BufferEncoder';
 
-type APIResults<T> = {
-    items: T[];
+type APIKeys = {
+    prefix: string;
+    signKey: string;
+    decryptionKey: string;
+};
+
+type APIResult<T> = {
+    data: T;
 };
 
 type APIManga = {
-    hid: string;
+    id: string;
     title: string;
 };
 
@@ -21,12 +27,11 @@ type APIChapter = {
     language: string;
     type: string;
     pages: {
-        url: string;
-    }[];
+        items: {
+            url: string;
+        }[];
+    };
 };
-
-type APIMangas = APIResults<APIManga>;
-type APIChapters = APIResults<APIChapter>;
 
 const chapterLanguageMap = new Map([
     ['en', Tags.Language.English],
@@ -37,53 +42,11 @@ const chapterLanguageMap = new Map([
     ['pt-br', Tags.Language.Portuguese]
 ]);
 
-// Raw Base64 stage data from MangaFire protection code
-const STAGE_DATA: Array<{ tableB64: string; keyB64: string; iv: number }> = [
-    {
-        tableB64:
-            'yINlmUNho8VYJT+ibTIP+9ESiULpVEtMOoD6U6lRE0R/xwXo/Xp9NrUgC4cw/' +
-            'Lmo33vUyjUE40kUoEWIr/fxfNNcq2s79ShQ5NhNrFnJ4hXPwOu/SuXzIbuTQKG' +
-            'Fvfm08E9jvCfqAtoDqvQq3dVWPQFmJjgvkISBeXY3BgANR+yVnjGbcxZ47d6k' +
-            'LNfZPIayTq3/YGySb1KuVZodWp/WGNAO5pfMcpaK53Hhs0allBszaMaxuouOwd' +
-            'xbwgxIw6YunSsXjI05Yi0j9j4eHKfSXR8Ifo/Od+8iamRfCXTyvm7NGRGYdcQ' +
-            '0ywcK/u6RXhrbcCm4t2eCtrDgQVecJGkQ+A==',
-        keyB64: '0Ec58JOY3uBzJK9m3zqIOpdlF7UFiax9DmA=',
-        iv: 0x5a,
-    },
-    {
-        tableB64:
-            'IUFltCxD3Oc2cwCgkJffthaOg9cgPUb0LgW6H/VtfcF0kc5F25t+aWj6JH9V' +
-            'OhOaY0rAFdUxlDnl5BLNvwEJvQtP5qcw7vdb/K+chnbwnspSHT8mz5lqwz41T' +
-            'ezG0hkO06FTjJZhsyNuFLDpD2ZZxQj/QIRcF90zpmQ7Byu483WsQqUE0C342H' +
-            'L+JXngRB6fRzxRyVTaKu83h7UYTJ0QMt6ixFh6S3F8gqkKwrGTL3jHNBsD45U' +
-            'nifK8+RGtishQV2K3rujLKEkiZxpr2dYcudFW4oFsDKhad3CLBvuyTqsCo4B7m' +
-            'L5IKQ1vXo/MOOvq1I1d8ar9X6Ttu5KF4fZgiA==',
-        keyB64: 'AAdjb1iPY8CiDmq9H34tKTBF8a3oDQ==',
-        iv: 0x35,
-    },
-    {
-        tableB64:
-            'NQHlu1/wVO5EmkwQymF810qqY2xG1k2obcas4Z9mCsPEIFl9pRIjFxbJ7ybM' +
-            'HbBckT5Ton85E0FOeHezbh/mjlEYpmpnlXOS8dgrqeq2KfxImTh1YK9y0PeMN' +
-            'hzA1OQzSY9brYOJq/l2QnE/hwOeZIhPixVSKIUlDb5vLcH6RWKxkIEMuP0bDw' +
-            'IqQ71AJJaEaMJL7A6YtyIwoRT+L5v4aZzodN/0+3nOGsfblFjgxSfPzVDjNFe' +
-            'Nl5P26+kEC/8AHgdrpAbt3hHz3HrRN1Y6e+JHgF7ncFWnoF0y3THL1S71WgWG' +
-            'Ca6KtSzTCCG58n68nTyj2T3Sshk7utqCtMi/ZQ==',
-        keyB64: 'DELOJgPsVaCcblDtTGMdHzM=',
-        iv: 0xba,
-    },
-];
-
-const STAGES = STAGE_DATA.map(({ tableB64, keyB64, iv }) => ({
-    table: GetBytesFromBase64(tableB64),
-    key: GetBytesFromBase64(keyB64),
-    iv: iv,
-}));
-
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
-    private readonly apiURL = `${this.URI.origin}/api/`;
+    private readonly apiURL = `${this.URI.origin}/api/v2/`;
+    private apiKeys?: APIKeys;
 
     public constructor() {
         super('mangafire', 'MangaFire', 'https://mangafire.to', Tags.Language.English, Tags.Language.French, Tags.Language.Japanese, Tags.Language.Portuguese, Tags.Language.Spanish, Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Source.Aggregator);
@@ -101,27 +64,34 @@ export default class extends DecoratableMangaScraper {
         type This = typeof this;
         return Array.fromAsync(async function* (this: This) {
             for (let page = 1, run = true; run; page++) {
-                const { items } = await this.FetchAPI<APIMangas>(`./titles?page=${page}&limit=100`);
-                const mangas = items.map(({ hid, title }) => new Manga(this, provider, hid, title));
+                const data = await this.FetchAPI<APIManga[]>(`./titles?page=${page}&limit=60`);
+                const mangas = data.map(({ id, title }) => new Manga(this, provider, id, title));
                 mangas.length > 0 ? yield* mangas : run = false;
             }
         }.call(this));
     }
 
     public override async FetchManga(provider: MangaPlugin, url: string): Promise<Manga> {
-        const { data: { hid, title } } = await this.FetchAPI<{ data: APIManga }>(`./titles/${url.match(/\/title\/([^-]+)/).at(1)}`);
-        return new Manga(this, provider, hid, title);
+        const { id, title } = await this.FetchAPI<APIManga>(`./titles/${url.match(/\/title\/([^-]+)/).at(1)}`);
+        return new Manga(this, provider, id, title);
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        const { items } = await this.FetchAPI<APIChapters>(`./titles/${manga.Identifier}/volumes`);
-        const volumes = items.map(({ id, language, name, number }) => new Chapter(this, manga, `volumes/${id}`, [`Vol. ${number}`, name, `(${language})`].joinTitleSegments(), ...[chapterLanguageMap.get(language)].filter(Boolean)));
+
+        const volumes = await Array.fromAsync(async function* (this: This) {
+            for (let page = 1, run = true; run; page++) {
+                const data = await this.FetchAPI<APIChapter[]>(`./titles/${manga.Identifier}/volumes?language=all&page=${page}&limit=200`);
+                const chapters = data.map(({ id, language, name, number }) => new Chapter(this, manga, `volumes/${id}`, [`Vol. ${number}`, name, `(${language})`].joinTitleSegments(),
+                    ...[chapterLanguageMap.get(language)].filter(Boolean)));
+                chapters.length > 0 ? yield* chapters : run = false;
+            }
+        }.call(this));
 
         type This = typeof this;
         const chapters = await Array.fromAsync(async function* (this: This) {
             for (let page = 1, run = true; run; page++) {
-                const { items } = await this.FetchAPI<APIChapters>(`./titles/${manga.Identifier}/chapters?sort=number&order=desc&page=${page}&limit=200`);
-                const chapters = items.map(({ id, language, name, number, type }) => new Chapter(this, manga, `chapters/${id}`, [`Ch. ${number}`, name, `(${type})`, `(${language})`].joinTitleSegments(),
+                const data = await this.FetchAPI<APIChapter[]>(`./titles/${manga.Identifier}/chapters?sort=number&order=desc&page=${page}&limit=200&language=all`);
+                const chapters = data.map(({ id, language, name, number, type }) => new Chapter(this, manga, `chapters/${id}`, [`Ch. ${number}`, name, `(${type})`, `(${language})`].joinTitleSegments(),
                     ...[chapterLanguageMap.get(language)].filter(Boolean)));
                 chapters.length > 0 ? yield* chapters : run = false;
             }
@@ -130,40 +100,100 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const { data: { pages } } = await this.FetchAPI<{ data: APIChapter }>(`./${chapter.Identifier}`);
-        return pages.map(({ url }) => new Page(this, chapter, new URL(url), { Referer: this.URI.href }));
+        const { pages: { items } } = await this.FetchAPI<APIChapter>(`./${chapter.Identifier}`);
+        return items.map(({ url }) => new Page(this, chapter, new URL(url), { Referer: this.URI.href }));
     }
 
     private async FetchAPI<T extends JSONElement>(endpoint: string): Promise<T> {
+        await this.FetchAPIKeys();
+
         const baseURL = new URL(endpoint, this.apiURL);
-        baseURL.searchParams.set('vrf', this.ComputeVrf(baseURL));
-        return FetchJSON<T>(new Request(baseURL));
+        baseURL.searchParams.set('vrf', await this.ComputeVrf(baseURL.pathname + baseURL.search));
+        const response = await Fetch(new Request(baseURL, {
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                Referer: this.URI.href,
+            }
+        }));
+        if (!response.headers.get('x-enc')) return response.json() as Promise<T>;
+
+        const encryptedData = new Uint8Array(await response.arrayBuffer());
+        const cryptoKey = await crypto.subtle.importKey('raw', GetBytesFromHex(this.apiKeys.decryptionKey), { name: 'AES-GCM' }, false, ['decrypt']);
+        const decryptedBuffer = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: encryptedData.slice(0, 12), }, cryptoKey, encryptedData.slice(12));
+
+        //decompress the decrypted data using the Deflate algorithm and parse it as JSON
+        const textResponse = await new Response(new Blob([decryptedBuffer]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+        return (<APIResult<T>>JSON.parse(textResponse)).data;
+    }
+
+    private async FetchAPIKeys(): Promise<void> {
+        if (this.apiKeys) return;
+        try {
+            const eventName = crypto.randomUUID();
+            this.apiKeys = await FetchWindowPreloadScript<APIKeys>(new Request(this.URI), `
+                (() => {
+                    const keys = { prefix: '', signKey: '', decryptionKey: '' };
+                    let publishing = false;
+                    const publish = () => {
+                        if (publishing || !keys.prefix || !keys.signKey || !keys.decryptionKey) return;
+                        publishing = true;
+                        setInterval(() => window.dispatchEvent(new CustomEvent('${eventName}', { detail: keys })), 250);
+                    };
+                    const inspectURL = value => {
+                        const url = new URL(value instanceof Request ? value.url : value, location.href);
+                        if (url.origin !== location.origin || !url.pathname.startsWith('/api/')) return;
+                        const token = url.searchParams.get('vrf');
+                        if (token) keys.prefix = token.split('.')[0];
+                        publish();
+                    };
+
+                    XMLHttpRequest.prototype.open = new Proxy(XMLHttpRequest.prototype.open, {
+                        apply(target, thisArg, args) {
+                            inspectURL(args[1]);
+                            return Reflect.apply(target, thisArg, args);
+                        }
+                    });
+                    const subtlePrototype = Object.getPrototypeOf(crypto.subtle);
+                    const descriptor = Object.getOwnPropertyDescriptor(subtlePrototype, 'importKey');
+                    if (descriptor && typeof descriptor.value === 'function' && descriptor.configurable) {
+                        Object.defineProperty(subtlePrototype, 'importKey', {
+                            ...descriptor,
+                            value: new Proxy(descriptor.value, {
+                                apply(target, thisArg, args) {
+                                    const [format, keyData, algorithm] = args;
+                                    const name = typeof algorithm === 'string' ? algorithm : algorithm?.name;
+                                    if (format === 'raw' && (name === 'HMAC' || name === 'AES-GCM')) {
+                                        const bytes = keyData instanceof ArrayBuffer ? new Uint8Array(keyData) : ArrayBuffer.isView(keyData) ? new Uint8Array(keyData.buffer, keyData.byteOffset, keyData.byteLength) : null;
+                                        if (bytes) keys[name === 'HMAC' ? 'signKey' : 'decryptionKey'] = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+                                        publish();
+                                    }
+                                    return Reflect.apply(target, thisArg, args);
+                                }
+                            })
+                        });
+                    }
+                })();
+            `, `
+                new Promise(resolve => {
+                    window.addEventListener('${eventName}', event => resolve(event.detail), { once: true });
+                });
+            `);
+        } catch (error) {
+            this.apiKeys = undefined;
+            throw error;
+        }
     }
 
     /**
-     * Apply feedback substitution stage.
+     * Computes the VRF token for a given path+search.
      */
-    private EncryptStage(data: Uint8Array, table: Uint8Array, key: Uint8Array, iv: number): Uint8Array {
-        const output = new Uint8Array(data.length);
-        let previous = iv;
-        for (let i = 0; i < data.length; i++) {
-            previous = table[data[i] ^ key[i % key.length] ^ previous];
-            output[i] = previous;
-        }
-        return output;
-    }
-
-    /**
-     * Computes the VRF token directly for a given URL/path and optional extra params.
-     */
-    private ComputeVrf(baseURL: URL): string {
-        const url = new URL(baseURL);
-        url.searchParams.sort();
-
-        let data: Uint8Array = GetBytesFromUTF8(`${baseURL.pathname.replace(/^\/api\//, '/')}${url.search}`);
-        for (const stage of STAGES) {
-            data = this.EncryptStage(data, stage.table, stage.key, stage.iv);
-        }
-        return GetURLBase64FromBytes(data);
+    private async ComputeVrf(endpoint: string): Promise<string> {
+        const { prefix, signKey } = this.apiKeys;
+        const period = Math.floor(Math.floor(Date.now() / 1000) / 600).toString(36);
+        const message = `${period}\n${endpoint}`;
+        const cryptoKey = await crypto.subtle.importKey('raw', GetBytesFromHex(signKey), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+        const signatureBuffer = new Uint8Array(await crypto.subtle.sign('HMAC', cryptoKey, GetBytesFromUTF8(message)));
+        return `${prefix}.${period}.${GetURLBase64FromBytes(signatureBuffer).slice(0, 16)}`;
     }
 }

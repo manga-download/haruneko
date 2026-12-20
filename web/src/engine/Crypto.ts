@@ -1,4 +1,4 @@
-import CryptoJS from 'crypto-js';
+import CryptoJS from 'crypto-js'; // TODO: Remove CryptoJS since it is no longer required ...
 import { GetBytesFromHex, GetBytesFromUTF8 } from './BufferEncoder';
 
 type AesParams = AesCtrParams | AesCbcParams | AesGcmParams;
