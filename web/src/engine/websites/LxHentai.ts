@@ -129,7 +129,6 @@ export default class extends DecoratableMangaScraper {
             (() => {
                 let initialToken = undefined;
                 const images = [];
-                //indexedDB.deleteDatabase('__lxImgCache');
 
                 JSON.parse = new Proxy(JSON.parse, {
                     apply(target, thisArg, argArray) {
