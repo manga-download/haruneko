@@ -11,17 +11,37 @@ export default class implements IBloatGuard {
     }
 
     public async Initialize(): Promise<void> {
-        await chrome.declarativeNetRequest.updateDynamicRules({
-            addRules: this.patterns.map((pattern, index) => ({
-                id: index + 1000001,
-                condition: { urlFilter: pattern, resourceTypes: ['main_frame', 'sub_frame'] },
-                action: { type: 'redirect', redirect: { url: 'data:application/octet-stream;base64,' } }
-            }))
-        });
-        /*
-        if (!chrome.webRequest.onBeforeSendHeaders.hasListener(this.BlockRequests)) {
+        // NOTE: parameter extraInfoSpec:
+        //       'blocking'       => sync request required for header modification
+        //       'requestHeaders' => allow change request headers?
+        //       'extraHeaders'   => allow change 'referer', 'origin', 'cookie'
+        if(!chrome.webRequest.onBeforeSendHeaders.hasListener(this.BlockRequests)) {
             chrome.webRequest.onBeforeSendHeaders.addListener(this.BlockRequests, { urls: this.patterns }, [ 'blocking' ]);
         }
+
+        // TODO: Switch to chrome.declarativeNetRequest
+        //       => https://developer.chrome.com/docs/extensions/reference/declarativeNetRequest/#evaluation
+        //       chrome.declarativeWebRequest.onRequest.addRules(...);
+        //       chrome.declarativeWebRequest.onRequest.addListener(...);
+        /*
+        chrome.declarativeWebRequest.onRequest.addRules([
+            {
+                conditions: [
+                    // new chrome.declarativeWebRequest.RequestMatcher(...)
+                    {
+                        url: {
+                            urlMatches: "google.com/[^?]*foo"
+                        } as chrome.events.UrlFilter
+                    } as chrome.declarativeWebRequest.RequestMatcher
+                ],
+                actions: [
+                    //new chrome.declarativeWebRequest.CancelRequest()
+                    {
+                        instanceType: 'declarativeWebRequest.CancelRequest'
+                    }
+                ]
+            } as chrome.events.Rule
+        ]);
         */
     }
 }
