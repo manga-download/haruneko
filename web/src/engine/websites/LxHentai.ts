@@ -2,10 +2,10 @@ import { Tags } from '../Tags';
 import icon from './LxHentai.webp';
 import { type Chapter, DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { Fetch, FetchWindowScript, FetchWindowPreloadScript } from '../platform/FetchProvider';
+import { Fetch, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import type { Priority } from '../taskpool/DeferredTask';
 import { GetTypedData } from './decorators/Common';
-import { AddAntiScrapingDetection } from '../platform/AntiScrapingDetection';
+import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
 
 type PagesData = {
     action_token: string;
@@ -22,7 +22,9 @@ AddAntiScrapingDetection(async invoke => invoke(`
 
         async function getToKen(turnstile = '') {
             try {
-                debugger;
+                while (!window.__lxMfkid) {
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
                 const response = await fetch("/get_token?kid=" + window.__lxMfkid, {
                     method: turnstile ? "POST" : "GET",
                     "credentials": "include",
@@ -31,14 +33,12 @@ AddAntiScrapingDetection(async invoke => invoke(`
                         "X-CSRF-TOKEN": document.querySelector('meta[name="action_token"]').content.trim()
                     },
                     body: turnstile ? JSON.stringify({ "cf-turnstile-response": turnstile }) : undefined,
-                    "mode": "cors"
                 });
                 const data = await response.json();
-
                 return data?.action_token;
 
             } catch (error) {
-                console.error("Token fetch failed:", error);
+
             }        
         }
 
@@ -48,13 +48,13 @@ AddAntiScrapingDetection(async invoke => invoke(`
                 const originalRender = window.turnstile.render;
             
                 window.turnstile.render = function(container, options) {
-                    if (options) {
                         const originalCallback = options.callback;
                         options.callback = async function(token) {
-                            const unlocktoken = await getToKen(token);
-                            try { window.Livewire.emit('lxViewerImagesUnlock', String(unlocktoken)); } catch (e) {};
-                            setTimeout(() => window.location.reload(), 500);
-                            return resolve(1); //Automatic
+                            originalCallback.apply(this, arguments);
+                            const actionToken = await getToKen(token);
+                            window.dispatchEvent(new CustomEvent('adblockCheckCompleted', { detail : { actionToken }}));
+                            setTimeout(() => window.location.reload(), 1500);
+                            return resolve(${FetchRedirection.Automatic});
                         };
 
                         const originalBeforeInteractive = options['before-interactive-callback'] || options.beforeInteractive;
@@ -62,10 +62,8 @@ AddAntiScrapingDetection(async invoke => invoke(`
                             if (typeof originalBeforeInteractive === 'function') {
                                 originalBeforeInteractive();
                             }
-                            return resolve(2); //Manual
+                            return resolve(${FetchRedirection.Interactive});
                         };
-                    }
-                
                     return originalRender.apply(this, arguments);
                 };
                 return true;
@@ -73,7 +71,7 @@ AddAntiScrapingDetection(async invoke => invoke(`
             return false;
         }
 
-        if (await getToKen()) return resolve(0); //No Turnstile
+        if (await getToKen()) return resolve(${FetchRedirection.None});
         if (hookTurnstile()) return;
 
         const observer = new MutationObserver((mutations) => {
@@ -109,7 +107,6 @@ AddAntiScrapingDetection(async invoke => invoke(`
 
 `), /^https:\/\/lxmanga\.top\/truyen\/[^/]+\/chapter/);
 
-
 @Common.MangaCSS(/^{origin}\/truyen\/[^/]+/, 'ol li div.flex.items-center span')
 @Common.MangasMultiPageCSS('div.w-full.relative div.p-2.w-full.truncate a.text-ellipsis', Common.PatternLinkGenerator('/danh-sach?page={page}'), 300)
 @Common.ChaptersSinglePageCSS<HTMLAnchorElement>('div.justify-between ul.overflow-y-auto a', undefined, anchor => ({
@@ -128,18 +125,25 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchPages(chapter: Chapter): Promise<Page<Token>[]> {
         const eventName = crypto.randomUUID();
-        const { images, action_token } = await FetchWindowPreloadScript<PagesData>(new Request(new URL(chapter.Identifier, this.URI)),` 
+        const { images, action_token } = await FetchWindowPreloadScript<PagesData>(new Request(new URL(chapter.Identifier, this.URI)), ` 
             (() => {
-                let action_token = undefined;
-                let images = undefined;
-                window.skipAdblockCheck = true;
+                let initialToken = undefined;
+                const images = [];
+                //indexedDB.deleteDatabase('__lxImgCache');
 
                 JSON.parse = new Proxy(JSON.parse, {
                     apply(target, thisArg, argArray) {
                         const result = Reflect.apply(target, thisArg, argArray);
                         try{
                             if (result?.u && result?.f){
-                                images = result.u;
+                                const {u, k} = result;
+                                const filteredPics = typeof k === "number" && k >= 0 && k <= u.length ? u.slice(0, k) : u;
+                                images.push(...filteredPics); //push current images to list
+                                if (!result.n) { // if there are no more chunk to gather, lets go
+                                    setInterval(() => {
+                                        window.dispatchEvent(new CustomEvent('${eventName}', { detail: { images, action_token: initialToken } }));
+                                    }, 200);
+                                }
                             }
                         } catch {}
                         return result;
@@ -150,17 +154,12 @@ export default class extends DecoratableMangaScraper {
                 Response.prototype.json = async function () {
                     const data = await nativeJson.call(this);
                     if (data?.action_token ) {
-                        action_token = data.action_token;
-                        window.dispatchEvent(new CustomEvent('adblockCheckCompleted', { detail : { actionToken: action_token}}));
+                        initialToken = data.action_token;
+                        window.dispatchEvent(new CustomEvent('adblockCheckCompleted', { detail : { actionToken: initialToken}}));
                     }
                     return data;
                 };
 
-                setInterval(() => { 
-                    if (action_token && images) {
-                        window.dispatchEvent(new CustomEvent('${eventName}', { detail: { images, action_token } }));
-                    }
-                }, 250);
             })();
         `, `
             new Promise(resolve => {

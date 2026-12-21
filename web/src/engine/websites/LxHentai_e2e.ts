@@ -13,7 +13,7 @@ new TestFixture({
     child: {
         id: '/truyen/nu-than-ke-ben/chapter-65',
         title: 'Chapter 65',
-        timeout: 15_000 // possible Turnstile
+        timeout: 40_000 // possible Turnstile
     },
     entry: {
         index: 0,
