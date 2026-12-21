@@ -269,6 +269,7 @@ export { default as Kumapoi } from './Kumapoi';
 export { default as KurageBunch } from './KurageBunch';
 export { default as KuroiManga } from './KuroiManga';
 export { default as KuroToon } from './KuroToon';
+export { default as Kutoon } from './Kutoon';
 export { default as LagoonScans } from './LagoonScans';
 export { default as Laimanhua8 } from './Laimanhua8';
 export { default as LaviniaFansub } from './LaviniaFansub';
