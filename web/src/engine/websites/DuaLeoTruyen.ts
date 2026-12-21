@@ -33,7 +33,7 @@ type PagesConfig = {
 export default class extends DecoratableMangaScraper {
 
     public constructor() {
-        super('dualeotruyen', 'DuaLeoTruyen', 'https://dualeotruyenzp.com', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Media.Manga, Tags.Language.Vietnamese, Tags.Source.Aggregator, Tags.Accessibility.DomainRotation, Tags.Rating.Pornographic);
+        super('dualeotruyen', 'DuaLeoTruyen', 'https://dualeotruyenet.com', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Media.Manga, Tags.Language.Vietnamese, Tags.Source.Aggregator, Tags.Accessibility.DomainRotation, Tags.Rating.Pornographic);
     }
 
     public override get Icon() {
@@ -62,7 +62,7 @@ export default class extends DecoratableMangaScraper {
 
         const canvases = dom.querySelectorAll(`canvas.${cc}`);
         for (let index = 0; index < canvases.length; index++) {
-            canvases[index].setAttribute('__v7', t[t.length - 1 - index]);
+            canvases[index].setAttribute('__v7', t[index]);
         }
 
         const targets = `img.${ci}[${a}], canvas.${cc}`;
@@ -91,19 +91,19 @@ export default class extends DecoratableMangaScraper {
             basename = basename.slice(p.length);
             const payload = GetBytesFromURLBase64(basename);
 
-            const nonce = payload.subarray(0, 8);
+            const mac = GetHexFromBytes(payload.subarray(0, 8));
             const cipher = payload.subarray(8, payload.length - 10);
-            const mac = GetHexFromBytes(payload.subarray(payload.length - 10));
-            const xorKey = await this.ComputeXORKey(secretBytes, cipher.length, nonce, true);
+            const nonce = payload.subarray(payload.length - 10);
+            const xorKey = await this.ComputeV13Key(nonce, secretBytes, cipher.length);
 
             const nameBytes = XOR(cipher, xorKey);
-            const message = new Uint8Array([...cipher, ...nonce, ...nameBytes]);
+            const message = new Uint8Array([...nameBytes, ...cipher, ...nonce]);
 
             // HMAC is used to filter decoys (fake pages)
             const key = await crypto.subtle.importKey('raw', secretBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
             const signature = GetHexFromBytes(new Uint8Array(await crypto.subtle.sign('HMAC', key, message)));
 
-            if (mac === signature.substring(0, 20)) {
+            if (mac === signature.substring(0, 16)) {
                 // Real page
                 uri.pathname = uri.pathname.split('/').toSpliced(-1, 1, `${GetUTF8FromBytes(nameBytes)}.${extension}`).join('/');
                 result = uri.href;
@@ -133,7 +133,7 @@ export default class extends DecoratableMangaScraper {
                 continue;
             }
             for (const attr of script.attributes) {
-                if (/^data-[a-z][a-z0-9]{5}$/.test(attr.name)) {
+                if (/^data-[a-z][a-z0-9]{6}$/.test(attr.name)) {
                     attributes.push(attr.name);
                 }
             }
@@ -143,36 +143,38 @@ export default class extends DecoratableMangaScraper {
             }
         };
 
-        attributes.sort((self, other) => self < other ? 1 : -1);
+        attributes.sort((self, other) => self < other ? -1 : 1);
 
         const raw = attributes.map(attr => configDatascript.getAttribute(attr)).join('');
         const decodedRaw = GetBytesFromURLBase64(raw);
-        const seed2 = decodedRaw.subarray(0, 4);
-        const stream = await this.ComputeXORKey(seed2, decodedRaw.length - 4, GetBytesFromUTF8('Wm3B'));
-        const bytes = decodedRaw.subarray(4);
+        const seed2 = decodedRaw.subarray(decodedRaw.length - 2);
+        const magic = GetBytesFromUTF8('q4Xr');
+        const prefix = new Uint8Array(magic.length + seed2.length);
+        prefix.set(magic, 0);
+        prefix.set(seed2, magic.length);
+        const stream = await this.ComputeV13Key(prefix, new Uint8Array(), decodedRaw.length - 2);
+        const bytes = decodedRaw.subarray(0, decodedRaw.length - 2);
 
         const cfg = JSON.parse(GetUTF8FromBytes(XOR(bytes, stream)));
         return {
-            cc: cfg[0], x: cfg[1], e: cfg[2], h: cfg[3], m: cfg[4], k: cfg[5],
-            a: cfg[6], t: cfg[7], p: cfg[8], c: cfg[9], ci: cfg[10], b: cfg[11]
+            b: cfg[0], p: cfg[1], h: cfg[2], ci: cfg[3], t: cfg[4], x: cfg[5],
+            k: cfg[6], a: cfg[7], c: cfg[8], cc: cfg[9], m: cfg[10], e: cfg[11]
         };
     }
 
-    private async ComputeXORKey(seed: Uint8Array, length: number, magic: Uint8Array, counterBeforeMagic = false): Promise<Uint8Array<ArrayBuffer>> {
+    private async ComputeV13Key(prefix: Uint8Array, suffix: Uint8Array, length: number): Promise<Uint8Array<ArrayBuffer>> {
         const stream = new Uint8Array(length);
         let filled = 0;
         let counter = 0;
         while (filled < stream.length) {
-            const material = new Uint8Array(seed.length + magic.length + 2);
-            material.set(seed, 0);
-            const counterOffset = seed.length + (counterBeforeMagic ? 0 : magic.length);
-            material[counterOffset] = counter >>> 8 & 255;
-            material[counterOffset + 1] = counter & 255;
-            material.set(magic, seed.length + (counterBeforeMagic ? 2 : 0));
+            const material = new Uint8Array(prefix.length + 2 + suffix.length);
+            material.set(prefix, 0);
+            material[prefix.length] = counter >>> 8 & 255;
+            material[prefix.length + 1] = counter & 255;
+            material.set(suffix, prefix.length + 2);
             counter++;
 
             const block = await crypto.subtle.digest('SHA-256', material);
-
             const count = Math.min(block.byteLength, stream.length - filled);
             stream.set(new Uint8Array(block, 0, count), filled);
             filled += count;
@@ -186,10 +188,10 @@ export default class extends DecoratableMangaScraper {
     private UnpackImageToken(img: HTMLImageElement | HTMLCanvasElement, cfg: PagesConfig): URL {
         const { a: attribute1, b: attribute2, e: attribute3, x: seedMask, m: multiplier, c: increment, h: hosts } = cfg;
         if (img instanceof HTMLCanvasElement) {
-            return this.UnmaskToken(hosts, img.getAttribute('__v7'), seedMask ^ 0x6E, 113, 77, 23, false);
+            return this.UnmaskToken(hosts, img.getAttribute('__v7'), seedMask ^ 0x5C, 181, 103, 27, true);
         }
-        const raw = `${img.getAttribute(attribute1)}${img.getAttribute(attribute3)}${img.getAttribute(attribute2)}`;
-        return this.UnmaskToken(hosts, raw, seedMask, multiplier, increment, 37, true);
+        const raw = `${img.getAttribute(attribute3)}${img.getAttribute(attribute1)}${img.getAttribute(attribute2)}`;
+        return this.UnmaskToken(hosts, raw, seedMask, multiplier, increment, 29, false);
     }
 
     /**
@@ -208,8 +210,8 @@ export default class extends DecoratableMangaScraper {
         }
 
         const result = GetUTF8FromBytes(decoded);
-        const hostIndex = result.charCodeAt(result.length - 1) - 48;
+        const hostIndex = result.charCodeAt(0) - 97;
 
-        return new URL(result.substring(0, result.length - 1), hosts[hostIndex]);
+        return new URL(result.substring(1), hosts[hostIndex]);
     }
 }
