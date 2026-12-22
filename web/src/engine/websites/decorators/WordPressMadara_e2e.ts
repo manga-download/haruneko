@@ -4,7 +4,6 @@ import '../Anikiga_e2e';
 import '../ApollComics_e2e';
 import '../AquaManga_e2e';
 import '../ArthurScan_e2e';
-import '../AverisFansub_e2e';
 import '../BarManga_e2e';
 import '../BrainRotComics_e2e';
 import '../Cocomic_e2e';
