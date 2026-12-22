@@ -494,6 +494,7 @@ export { default as MyHentaiGallery } from './MyHentaiGallery';
 export { default as MyMangaList } from './MyMangaList';
 export { default as MyReadingManga } from './MyReadingManga';
 export { default as NabiManga } from './NabiManga';
+export { default as Nairatoon } from './Nairatoon';
 export { default as NamiComi } from './NamiComi';
 export { default as NatsuID } from './NatsuID';
 export { default as Naver } from './Naver';
