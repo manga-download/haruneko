@@ -66,8 +66,8 @@ export default class FetchProviderNW extends FetchProvider {
         const result = Object.fromEntries(all.filter(([name]) => !IsConcealed(name)).map(([name, value]) => [name.toLowerCase(), value]));
         const replacements = Object.fromEntries(all.filter(([name]) => IsConcealed(name)).map(([name, value]) => [GetRevealedHeaderName(name), value]));
         replacements.cookie = MergeCookiesIntoHeader(
-            ParseCookiesFromHeader(<string>result.cookie ?? ''),
-            ParseCookiesFromHeader(<string>replacements.cookie ?? ''),
+            ParseCookiesFromHeader(result.cookie ?? ''),
+            ParseCookiesFromHeader(replacements.cookie ?? ''),
         );
 
         for (const name in replacements) {
@@ -75,13 +75,12 @@ export default class FetchProviderNW extends FetchProvider {
         }
 
         // Remove cookie header when empty
-        if (!(<string>result.cookie)?.trim()) delete result.cookie;
+        if (!result.cookie?.trim()) delete result.cookie;
         // Prevent leaking HakuNeko's host in certain headers
-        if ((<string>result.origin)?.includes(this.appHostname)) delete result.origin;
-        if ((<string>result.referer)?.includes(this.appHostname)) delete result.referer;
+        if (result.origin?.includes(this.appHostname)) delete result.origin;
+        if (result.referer?.includes(this.appHostname)) delete result.referer;
 
         return {
-            cancel: false,
             requestHeaders: Object.entries(result).map(([name, value]) => ({ name, value })),
         };
     }.bind(this);
@@ -97,7 +96,6 @@ export default class FetchProviderNW extends FetchProvider {
             });
 
         return {
-            cancel: false,
             responseHeaders: result,
         };
     }.bind(this);
