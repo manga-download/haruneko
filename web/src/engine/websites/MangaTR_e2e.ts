@@ -14,11 +14,10 @@ new TestFixture({
     child: {
         id: '/id-127778-read-mairimashita-iruma-kun-chapter-100.html',
         title: '100.Bölüm',
-        timeout: 15_000
     }, // They are using cloudflare to block page downloading, pray that you are not flagged
     entry: {
         index: 2,
-        size: 1_024_749,
-        type: 'image/png'
+        size: 265_812,
+        type: 'image/webp'
     }
 }).AssertWebsite();

@@ -1,28 +1,40 @@
 ﻿import { Tags } from '../Tags';
 import icon from './MangaTR.webp';
-import { HashUTF8, XOR } from '../Crypto';
-import { GetBytesFromUTF8, GetHexFromBytes, GetUTF8FromBytes } from '../BufferEncoder';
-import { Fetch, FetchHTML, FetchWindowPreloadScript, FetchWindowScript } from '../platform/FetchProvider';
+import { DecryptAES, HashUTF8 } from '../Crypto';
+import { LCG } from '../Random';
+import { GetBytesFromBase64, GetHexFromBytes } from '../BufferEncoder';
+import { FetchHTML, FetchWindowPreloadScript, FetchWindowScript } from '../platform/FetchProvider';
 import { Chapter, DecoratableMangaScraper, Manga, type MangaPlugin, Page } from '../providers/MangaPlugin';
 import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
 import type { Priority } from '../taskpool/DeferredTask';
 import DeScramble from '../transformers/ImageDescrambler';
 import * as Common from './decorators/Common';
-import { Delay } from '../BackgroundTimers';
-import { DrmProvider } from './MangaTR.DRM';
 
-type ChapterData = {
-    tickets: string[];
-    readerSid: string;
-    pagesCount: number;
+type PanelPage = {
+    i: number;
+    u: string;
+    k?: number;
+    m?: number;
+    c?: number[];
+    x?: string;
+    n?: string;
 };
 
-type PageInfo = {
-    index: number;
-    url?: string;
-    tk: number;
-    ticket: string;
+type PageInfo = PanelPage & {
+    Referer: string;
+    v?: number;
 };
+
+const stripPermutations: number[][] = [];
+for (let a = 0; a < 4; a++) {
+    for (let b = 0; b < 4; b++) {
+        if (b === a) continue;
+        for (let c = 0; c < 4; c++) {
+            if (c === a || c === b) continue;
+            stripPermutations.push([a, b, c, 6 - a - b - c]);
+        }
+    }
+}
 
 AddAntiScrapingDetection(async (invoke) => {
     const result = await invoke<boolean>(`document.title === 'Bot Koruması' && document.querySelector('canvas#sliderCanvas') != undefined`);
@@ -30,8 +42,6 @@ AddAntiScrapingDetection(async (invoke) => {
 }, /^https:\/\/manga-tr\.com/);
 
 export default class extends DecoratableMangaScraper {
-    #Drm = new DrmProvider();
-
     public constructor() {
         super('mangatr', 'Manga-TR', 'https://manga-tr.com', Tags.Media.Manga, Tags.Media.Manhwa, Tags.Language.Turkish, Tags.Source.Aggregator);
     }
@@ -96,9 +106,9 @@ export default class extends DecoratableMangaScraper {
                         'Referer': uri.href,
                         'Origin': this.URI.origin, // TODO: really required?
                         'X-Requested-With': 'XMLHttpRequest',
-                        "Sec-Fetch-Site": "same-origin",
-                        "Sec-Fetch-Dest": "empty",
-                        "Sec-Fetch-Mode": "cors",
+                        'Sec-Fetch-Site': 'same-origin',
+                        'Sec-Fetch-Dest': 'empty',
+                        'Sec-Fetch-Mode': 'cors',
                     },
                     credentials: 'include',
                     method: 'POST',
@@ -126,103 +136,127 @@ export default class extends DecoratableMangaScraper {
         return { ts, sig: GetHexFromBytes(await HashUTF8('SHA-256', `${mangaSlug}_${seed}_${ts}`)) };
     }
 
-    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const { tickets, readerSid, pagesCount } = await FetchWindowScript<ChapterData>(new Request(new URL(chapter.Identifier, this.URI)), `
+    public override async FetchPages(chapter: Chapter): Promise<Page<PageInfo>[]> {
+        const chapterURI = new URL(chapter.Identifier, this.URI);
+        const eventName = crypto.randomUUID();
+        const { pages, version: ver } = await FetchWindowPreloadScript<{ pageCount: number; pages: PanelPage[]; version?: number }>(new Request(chapterURI),
+            `(() => {
+                const pages = [];
+                let dispatched = false;
+                
+            	window.IntersectionObserver = class IntersectionObserver extends window.IntersectionObserver {
+            		constructor(callback, options) {
+            			super(callback, options);
+                        this._callback = callback;
+            		}
+                    observe(element) {
+                        super.observe(element);
+                        this._callback([{
+           					target: element,
+           					isIntersecting: true,
+           					intersectionRatio: (Math.random() + 2) / 3,
+           					boundingClientRect: {},
+           					intersectionRect: {},
+           					rootBounds: null,
+           					time: performance.now()
+                        }], this);
+                    };
+            	};
+
+                JSON.parse = new Proxy(JSON.parse, {
+                    apply(target, thisArg, argArray) {
+                        const result = Reflect.apply(target, thisArg, argArray);
+                        console.log('JSON.parse', argArray[0], result);
+                        try {
+                            if (!dispatched && result?.v && result?.pages) {
+                                const elements = [...document.querySelectorAll('.chapter-content [data-page-index]')];
+                                pages.push(...result.pages);
+                                if (result.v === 17 || elements.length === pages.length) {
+                                    dispatched = true;
+                                    setInterval(() => {
+                                        window.dispatchEvent(new CustomEvent('${eventName}', { detail: { version: result.v, pages } }));
+                                    }, 200);
+                                } else {
+                                    //get last page index from request
+                                    const lastPageIndex = result.pages.reduce((max, page) => Math.max(max, page.i), 0);
+
+                                    //scroll to last page to trigger lazy loading of images
+                                    elements.find(el => parseInt(el.getAttribute('data-page-index')) === lastPageIndex + 1)?.scrollIntoView();
+                                }
+                            }
+                        } catch { }
+                        return result;
+                    }
+                });
+            })();
+        `, `
             new Promise(resolve => {
-	            resolve({
-		            tickets: MTR_BATCH_TICKETS,
-		            readerSid: MTR_READER_SID ?? '',
-		            pagesCount: [...document.querySelectorAll(".reader-page-wrap, .reader-webtoon-wrap")].length
-	            });
+                window.addEventListener('${eventName}', event => resolve(event.detail), { once: true });
             });
-        `, 750);
-
-        const pagesMap = new Map<number, PageInfo>();
-        let pageIndex = 0;
-
-        while (pagesMap.size < pagesCount) {
-            if (!pagesMap.has(pageIndex)) {
-                const ticket = tickets[Math.floor(pageIndex / 3)];
-                const pagesInfos = await this.FetchImagesInfo(ticket, readerSid);
-                pagesInfos.forEach(page => pagesMap.set(page.index, page));
-                await Delay(500); // 500ms delay between requests to avoid triggering anti-scraping measures*/
-            }
-            pageIndex++;
-        }
-
-        return Array.from(pagesMap.values()).map(({ tk, url, ticket, index }) => new Page(this, chapter, new URL(url), { Referer: this.URI.href, tk, ticket, index }));
-    }
-
-    private async FetchImagesInfo(ticket: string, readerSid: string): Promise<PageInfo[]> {
-        const payload = this.#Drm.BuildSignedPayloadPure(ticket, readerSid);
-        const response = await Fetch(new Request(new URL('/reader/panel/', this.URI), {
-            method: 'POST',
-            body: payload.slice(),
-            credentials: 'same-origin',
-            headers: {
-                Referer: this.URI.href,
-                Origin: this.URI.origin,
-                "Content-Type": 'application/octet-stream',
-                "X-Requested-With": 'XMLHttpRequest',
-                "Sec-Fetch-Dest": 'empty',
-                "Sec-Fetch-Mode": 'cors',
-                "Sec-Fetch-Site": 'same-origin',
-            },
-            cache: 'no-store',
-        }));
-
-        let panelBuffer = new Uint8Array(await response.arrayBuffer());
-        //decode answer
-        panelBuffer = XOR(panelBuffer, GetBytesFromUTF8(ticket));
-
-        const view = new DataView(panelBuffer.buffer, panelBuffer.byteOffset, panelBuffer.byteLength);
-        const count = view.getUint8(0);
-        let offset = 1;
-        const pages: PageInfo[] = [];
-
-        for (let j = 0; j < count; j++) {
-            const index = view.getUint16(offset, true);
-            offset += 2;
-
-            const tk = view.getUint32(offset, true);
-            offset += 4;
-
-            const urlLen = view.getUint16(offset, true);
-            offset += 2;
-
-            const end = offset + urlLen;
-            const url = GetUTF8FromBytes(panelBuffer.subarray(offset, end));
-            offset = end;
-
-            pages.push({ index, url, tk, ticket });
-        }
-        return pages;
+        `);
+        return pages
+            .sort((self, other) => self.i - other.i)
+            .map(page => new Page<PageInfo>(this, chapter, new URL(page.u, chapterURI), { ...page, Referer: chapterURI.href, v: ver }));
     }
 
     public override async FetchImage(page: Page<PageInfo>, priority: Priority, signal: AbortSignal): Promise<Blob> {
-        const { index, ticket, tk } = page.Parameters;
-        const blob = await Common.FetchImageAjax.call(this, page, priority, signal);
+        const { k, m, c, v, x, n } = page.Parameters;
+        const encrypted = new Uint8Array(await (await Common.FetchImageAjax.call(this, page, priority, signal)).arrayBuffer());
 
-        return DeScramble(blob, async (sourceImage, ctx) => {
-            const w = sourceImage.width;
-            const h = sourceImage.height;
+        if (v === 17) {
+            const decrypted = await DecryptAES(encrypted.subarray(8), GetBytesFromBase64(x), { name: 'AES-CTR', counter: GetBytesFromBase64(n), length: 64 });
+            return Common.GetTypedData(decrypted);
+        }
 
-            function drawSlice(img: ImageBitmap, sx: number, sy: number, sw: number, sh: number, dx: number, dy: number, dw: number, dh: number, flip: number) {
-                if (sw <= 0 || sh <= 0) {
-                    return;
-                }
-                const flipX = (flip & 1) !== 0;
-                const flipY = (flip & 2) !== 0;
-                ctx.save();
-                ctx.translate(dx + (flipX ? dw : 0), dy + (flipY ? dh : 0));
-                ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
-                ctx.drawImage(img, sx, sy, sw, sh, 0, 0, dw, dh);
-                ctx.restore();
+        // Legacy image with unscrambling. Untested.
+        const maskKey = k;
+        const flags = m & 0xFFFF;
+        const cuts = c;
+        let image = encrypted;
+        if (image.length >= 16 && image[0] === 77 && image[1] === 84 && image[2] === 82 && image[3] === 53) {
+            image = image.slice(8);
+            const random = LCG((maskKey ^ 0xA515C3F1) >>> 0);
+            const head = Math.min(4096, image.length);
+            for (let index = 0; index < head; index++) {
+                image[index] ^= random.next().value >>> 16 & 0xFF;
+            }
+            for (let index = 4096; index < image.length; index += 64) {
+                image[index] ^= random.next().value >>> 16 & 0xFF;
+            }
+        }
+
+        return DeScramble(new Blob([image]), async (sourceImage, ctx) => {
+            const { width, height } = sourceImage;
+            const quarter = Math.floor(width / 4);
+            const boundaries = [0, quarter, quarter * 2, quarter * 3, width];
+            if (width >= 32) {
+                const pixel = (cut: number) => Math.floor((width * cut + 5000) / 10000);
+                boundaries[1] = Math.max(pixel(cuts[0]), 4);
+                boundaries[2] = Math.max(pixel(cuts[1]), boundaries[1] + 4);
+                boundaries[3] = Math.min(Math.max(pixel(cuts[2]), boundaries[2] + 4), width - 4);
+            }
+            const widths = boundaries.slice(1).map((boundary, index) => boundary - boundaries[index]);
+            const sourceX = [0, 0, 0, 0];
+            let cursor = 0;
+            for (const index of stripPermutations[(flags >>> 5) % stripPermutations.length]) {
+                sourceX[index] = cursor;
+                cursor += widths[index];
             }
 
-            const { slice1SrcX, slice1Width, slice1Flip, slice2SrcX, slice2Width, slice2Flip } = this.#Drm.GetSlices(index, tk, GetBytesFromUTF8(ticket), w, h);
-            drawSlice(sourceImage, slice1SrcX, 0, slice1Width, h, 0, 0, slice1Width, h, slice1Flip);
-            drawSlice(sourceImage, slice2SrcX, 0, slice2Width, h, slice1Width, 0, slice2Width, h, slice2Flip);
+            ctx.save();
+            if (flags & 16) {
+                ctx.translate(0, height);
+                ctx.scale(1, -1);
+            }
+            for (let index = 0; index < 4; index++) {
+                const flip = (flags & 1 << index) !== 0;
+                ctx.save();
+                ctx.translate(boundaries[index] + (flip ? widths[index] : 0), 0);
+                ctx.scale(flip ? -1 : 1, 1);
+                ctx.drawImage(sourceImage, sourceX[index], 0, widths[index], height, 0, 0, widths[index], height);
+                ctx.restore();
+            }
+            ctx.restore();
         });
     }
 }
