@@ -31,8 +31,8 @@ type APIMangas = {
 
 type APIChapters = {
     episodes: {
-        readable: boolean;
-        episode: {
+        state: string;
+        episode?: {
             id: number;
             numbering_title: string;
             sub_title: string;
@@ -93,17 +93,11 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        type This = typeof this;
-        return Array.fromAsync(async function* (this: This) {
-            for (let page = 1, run = true; run; page++) {
-                const { episodes } = await this.FetchAPI<APIChapters>(`./works/${manga.Identifier}/episodes?page=${page}`);
-                const chapters = episodes.filter(({ readable }) => readable)
-                    .map(({ episode: { id, numbering_title: numberTitle, sub_title: subTitle } }) => {
-                        return new Chapter(this, manga, `${id}`, numberTitle + (!subTitle ? '' : ' - ' + subTitle));
-                    });
-                chapters.length > 0 ? yield* chapters : run = false;
-            }
-        }.call(this));
+        const { episodes } = await this.FetchAPI<APIChapters>(`./works/${manga.Identifier}/episodes/v2?order=desc`);
+        return episodes.filter((item): item is Required<typeof item> => item.state === 'readable' && !!item.episode)
+            .map(({ episode: { id, numbering_title: numberTitle, sub_title: subTitle } }) => {
+                return new Chapter(this, manga, `${id}`, numberTitle + (!subTitle ? '' : ' - ' + subTitle));
+            });
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
