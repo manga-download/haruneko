@@ -242,6 +242,7 @@ const translations: VariantResource = {
   FetchProvider_FetchWindow_AlertCaptcha: 'Please solve the Captcha and then wait for the application to continue (do not close the website after solving the Captcha)!',
   FetchProvider_Fetch_CloudFlareChallenge: 'The request to "{0}" was rejected by CloudFlare Anti-Bot detection.\nMake sure to bypass CloudFlare before accessing the content of this website (e.g., with the HakuNeko Assistant browser extension).',
   FetchProvider_Fetch_VercelChallenge: 'The request to "{0}" was rejected by Vercel Attack Challenge Mode.\nMake sure to bypass Vercel before accessing the content of this website.',
+  FetchProvider_Fetch_TooManyRequests: 'The request to the website was rejected due to exceeding the rate limit (too many requests). Try again later or throttle your website requests',
   FetchProvider_Fetch_Forbidden: 'The access to "{0}" was denied.\nMake sure the website is available and accessible (e.g., VPN to bypass region lock, manual login via website link).',
   //
   BookmarkPlugin_ConvertToSerializedBookmark_UnsupportedFormatError: 'The provided data seems to be invalid/corrupted and could not be successfully de-serialized to a bookmark!',
@@ -287,6 +288,7 @@ const translations: VariantResource = {
   Tags_Language_French: '🇫🇷 French',
   Tags_Language_German: '🇩🇪 German',
   Tags_Language_Indonesian: '🇮🇩 Indonesian',
+  Tags_Language_Hungarian: '🇭🇺 Hungarian',
   Tags_Language_Italian: '🇮🇹 Italian',
   Tags_Language_Japanese: '🇯🇵 Japanese',
   Tags_Language_Korean: '🇰🇷 Korean',

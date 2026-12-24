@@ -1,5 +1,6 @@
 import { Tags } from '../Tags';
 import icon from './NexusScans.webp';
+import { DecryptAES } from '../Crypto';
 import { Fetch, FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
 import { type MangaPlugin, Manga, Chapter, Page, DecoratableMangaScraper } from '../providers/MangaPlugin';
 import type { Priority } from '../taskpool/DeferredTask';
@@ -38,7 +39,7 @@ type APIPages = {
                 r: number;
                 v?: number;
             };
-            e?: boolean;
+            e?: boolean | number;
         }[];
         r?: string;
         id: string;
@@ -46,8 +47,8 @@ type APIPages = {
 };
 
 type DecryptedChapterData = {
-    k: Record<string, string>;
-    s: Record<string, number>;
+    k?: Record<string, string>;
+    s?: Record<string, number>;
 }
 
 type PageParameters = {
@@ -64,10 +65,9 @@ class DRMProvider {
 
     private CURVE_NAME = 'P-256';
     private ecKeyPair: Promise<CryptoKeyPair>;
-    private info = GetBytesFromUTF8('nexus:lector:v1');
     private chapterKeys: Map<string, Map<number, CryptoKey>> = new Map();
     constructor() {
-        this.ecKeyPair = crypto.subtle.generateKey({ name: 'ECDH', namedCurve: this.CURVE_NAME, }, true, ['deriveBits']);
+        this.ecKeyPair = crypto.subtle.generateKey({ name: 'ECDH', namedCurve: this.CURVE_NAME, }, false, ['deriveBits']);
     }
 
     public async GetPublicKeyB64() {//export public key in base64 format
@@ -76,18 +76,18 @@ class DRMProvider {
     }
 
     private async ImportHKDF(e: Uint8Array<ArrayBuffer>): Promise<CryptoKey> {
-        return crypto.subtle.importKey('raw', e, 'HKDF', !1, [
+        return crypto.subtle.importKey('raw', e, 'HKDF', false, [
             'deriveBits',
             'deriveKey'
         ]);
     };
 
     public async DecryptChapterData(chapterId: string, data: string): Promise<Record<string, number>> {
-        const privateKey = (await this.ecKeyPair).privateKey;
-        const { k, s } = <DecryptedChapterData>JSON.parse(GetUTF8FromBytes(await this.Decrypt(privateKey, data)));
+        const keyPair = await this.ecKeyPair;
+        const { k, s } = <DecryptedChapterData>JSON.parse(GetUTF8FromBytes(await this.Decrypt(keyPair, chapterId, data)));
         const pageKeys = new Map<number, CryptoKey>();
 
-        for (let [key, value] of Object.entries(k ?? {})) {
+        for (const [key, value] of Object.entries(k ?? {})) {
             pageKeys.set(Number(key), await this.ImportHKDF(GetBytesFromURLBase64(value)));
         }
 
@@ -99,19 +99,28 @@ class DRMProvider {
         return s ?? {};
     }
 
-    private async Decrypt(privateKey: CryptoKey, data: string): Promise<Uint8Array<ArrayBuffer>> {
+    private async Decrypt(keyPair: CryptoKeyPair, chapterId: string, data: string): Promise<Uint8Array<ArrayBuffer>> {
         const buffer = GetBytesFromURLBase64(data);
-        const importedKey = await crypto.subtle.importKey('raw', buffer.slice(0, 65),
-            { name: 'ECDH', namedCurve: 'P-256' }, false, []);
-        const derivedBits = await crypto.subtle.deriveBits(
-            { name: 'ECDH', public: importedKey }, privateKey, 256);
-        const hkdfKey = await crypto.subtle.importKey('raw', derivedBits, 'HKDF', false, ['deriveKey']);
-        const derivedKey = await crypto.subtle.deriveKey({
-            name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: this.info
-        }, hkdfKey, { name: 'AES-GCM', length: 128 }, false, ['decrypt']);
-        return new Uint8Array(
-            await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buffer.slice(65, 77) }, derivedKey, buffer.slice(77))
-        );
+        const encryptedLength = buffer.length - 65;
+
+        const serverPublicKey = buffer.subarray(encryptedLength);
+        const importedKey = await crypto.subtle.importKey('raw', serverPublicKey,
+            { name: 'ECDH', namedCurve: this.CURVE_NAME }, false, []);
+        const sharedSecret = await crypto.subtle.deriveBits(
+            { name: 'ECDH', public: importedKey }, keyPair.privateKey, 256);
+
+        const salt = new Uint8Array(130);
+        salt.set(serverPublicKey);
+        salt.set(new Uint8Array(await crypto.subtle.exportKey('raw', keyPair.publicKey)), 65);
+        const hkdfKey = await crypto.subtle.importKey('raw', sharedSecret, 'HKDF', false, ['deriveBits']);
+        const derivedBits = new Uint8Array(await crypto.subtle.deriveBits({
+            name: 'HKDF',
+            hash: 'SHA-256',
+            salt,
+            info: GetBytesFromUTF8(`nexus:lector:v2:${chapterId}`)
+        }, hkdfKey, 224));
+        return new Uint8Array(await DecryptAES(buffer.subarray(0, encryptedLength), derivedBits.subarray(0, 16),
+            { name: 'AES-GCM', iv: derivedBits.subarray(16) }));
     }
 
     public async DecryptPage(blob: Blob, chapterId: string, pageIndex: number): Promise<Blob> {
@@ -146,7 +155,7 @@ class DRMProvider {
         }
 
         // Helper to generate HKDF parameters
-        const getHkdfParams = (info) => ({
+        const getHkdfParams = (info: unknown) => ({
             name: 'HKDF',
             hash: 'SHA-256',
             salt: salt,
@@ -156,13 +165,7 @@ class DRMProvider {
         // 2. Derive the AES-GCM content encryption key and the base initialization vector (IV) in parallel
         // Note: 'r' and 'a' represent the info parameters defined by RFC 8188 for key and IV derivation.
         const [encryptionKey, baseIv] = await Promise.all([
-            crypto.subtle.deriveKey(
-                getHkdfParams(r),
-                baseKey,
-                { name: 'AES-GCM', length: 128 },
-                false,
-                ['decrypt']
-            ),
+            crypto.subtle.deriveBits(getHkdfParams(r), baseKey, 128).then(bits => new Uint8Array(bits)),
             crypto.subtle.deriveBits(getHkdfParams(a), baseKey, 96).then(bits => new Uint8Array(bits))
         ]);
 
@@ -177,7 +180,7 @@ class DRMProvider {
             const chunk = buffer.subarray(offset, Math.min(offset + recordSize, buffer.length));
 
             decryptionPromises.push(
-                crypto.subtle.decrypt({ name: 'AES-GCM', iv: currentIv }, encryptionKey, chunk)
+                DecryptAES(chunk, encryptionKey, { name: 'AES-GCM', iv: currentIv })
             );
         }
 
@@ -265,7 +268,7 @@ export default class extends DecoratableMangaScraper {
     public override async FetchPages(chapter: Chapter): Promise<Page<PageParameters>[]> {
         const { data: { paginas, id, r } } = await FetchJSON<APIPages>(new Request(new URL(`./series/${chapter.Parent.Identifier}/capitulos/${chapter.Identifier}`, this.apiURL), {
             headers: {
-                'x-Rs': await this.drmProvider.GetPublicKeyB64() //public ecc key
+                'x-Rs': await this.drmProvider.GetPublicKeyB64()
             }
         }));
 
@@ -309,7 +312,7 @@ export default class extends DecoratableMangaScraper {
             ctx.canvas.width = tileWidth * Columns;
             ctx.canvas.height = tileHeight * Rows;
 
-            const rng = Mulberry32(Seed);
+            const rng = Mulberry32(Seed).map(value => value / 2 ** 32);
             const shuffledPositions = FisherYates.WithScaledDerivation(rng).Shuffle(...new Array(Math.max(1, totalTiles)).keys());
 
             const flips = Version >= 2 ? Int32Array.from({ length: totalTiles }, () => Math.floor(rng.next().value * 4)) : null;

@@ -11,12 +11,12 @@ new TestFixture({
         title: 'Black Abyss at Dawn'
     },
     child: {
-        id: '/black-abyss-at-dawn-bahasa-indonesia/chapter/028',
-        title: 'Chapter 28'
+        id: '/black-abyss-at-dawn-bahasa-indonesia/chapter/001',
+        title: 'Chapter 1'
     },
     entry: {
-        index: 1,
-        size: 348_548,
+        index: 141,
+        size: 64_888,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

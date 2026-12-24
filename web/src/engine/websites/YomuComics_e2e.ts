@@ -5,6 +5,7 @@ new TestFixture({
         id: 'yomucomics',
         title: 'Yomu Comics',
     },
+    /* everything is behind login, and chapters are all VIP => get rid of this site?
     container: {
         url: 'https://yomu.com.br/obra/a-31-peca-que-virou-o-tabuleiro',
         id: 'a-31-peca-que-virou-o-tabuleiro',
@@ -18,5 +19,5 @@ new TestFixture({
         index: 0,
         size: 1_970_702,
         type: 'image/webp',
-    }
+    }*/
 }).AssertWebsite();

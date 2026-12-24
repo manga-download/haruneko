@@ -6,7 +6,7 @@ new TestFixture({
         title: 'LumosKomik'
     },
     container: {
-        url: 'https://03.lumosgg.com/comic/the-tales-of-heaven-and-earth',
+        url: 'https://01.lumosgg.top/comic/the-tales-of-heaven-and-earth',
         id: '/comic/the-tales-of-heaven-and-earth',
         title: 'The Tales of Heaven And Earth'
     },

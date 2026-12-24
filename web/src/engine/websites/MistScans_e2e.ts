@@ -7,7 +7,7 @@ new TestFixture({
     },
     container: {
         url: 'https://mistscans.org/blue-night-guesthouse-2',
-        id: '/blue-night-guesthouse-2/',
+        id: '/blue-night-guesthouse-2',
         title: 'Blue Night Guesthouse'
     },
     child: {
