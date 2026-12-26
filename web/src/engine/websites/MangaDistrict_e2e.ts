@@ -15,8 +15,8 @@ new TestFixture({
         title: 'Chapter 48 - The Missing Queen'
     },
     entry: {
-        index: 0,
-        size: 1_218_270,
+        index: 1,
+        size: 1_320_195,
         type: 'image/jpeg'
     }
 }).AssertWebsite();
