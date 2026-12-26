@@ -6,7 +6,7 @@ new TestFixture({
         title: 'Moon Daisy Scans'
     },
     container: {
-        url: 'https://moondaisyscans.pro/manga/500cc/',
+        url: 'https://moondaisyscans.xyz/manga/500cc/',
         id: '/manga/500cc/',
         title: '500CC'
     },

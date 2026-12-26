@@ -6,7 +6,7 @@ new TestFixture({
         title: 'TempleScan'
     },
     container: {
-        url: 'https://templetoons.com/comic/in-the-garden-of-may',
+        url: 'https://templecomic.com/comic/in-the-garden-of-may',
         id: '/comic/in-the-garden-of-may',
         title: 'In The Garden of May'
     },

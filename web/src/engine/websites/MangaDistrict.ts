@@ -5,9 +5,9 @@ import * as Madara from './decorators/WordPressMadara';
 import * as Common from './decorators/Common';
 
 @Madara.MangaCSS(/^{origin}\/series\/[^/]+\/$/, 'ol.breadcrumb li:last-of-type a')
-@Madara.MangasMultiPageAJAX()
+@Madara.MangasMultiPageCSS()
 @Madara.ChaptersSinglePageAJAXv2()
-@Common.PagesSinglePageCSS<HTMLImageElement>('div.page-break img', image => image.dataset.wpfcOriginalSrc || image.src)
+@Common.PagesSinglePageCSS<HTMLImageElement>('div.page-break > img', image => image.dataset.wpfcOriginalSrc || image.dataset.src ||image.src)
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 

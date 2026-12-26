@@ -83,6 +83,7 @@ export enum TagResourceKey {
     Tags_Language_English = 'Tags_Language_English',
     Tags_Language_French = 'Tags_Language_French',
     Tags_Language_German = 'Tags_Language_German',
+    Tags_Language_Hungarian = 'Tags_Language_Hungarian',
     Tags_Language_Indonesian = 'Tags_Language_Indonesian',
     Tags_Language_Italian = 'Tags_Language_Italian',
     Tags_Language_Japanese = 'Tags_Language_Japanese',

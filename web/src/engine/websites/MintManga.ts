@@ -6,7 +6,7 @@ import * as Grouple from './decorators/Grouple';
 import { FetchWindowScript } from '../platform/FetchProvider';
 
 @Common.MangaCSS(/^{origin}\/[^/]+$/, Grouple.queryMangaTitle)
-@Common.MangasMultiPageCSS(Grouple.queryMangas, Grouple.MangasLinkGenerator, 0, Common.AnchorInfoExtractor(true))
+@Grouple.MangasMultiPageAJAX()
 @Common.ChaptersSinglePageJS(Grouple.chapterScript, 500)
 @Grouple.PagesSinglePageJS()
 @Grouple.ImageWithMirrors()

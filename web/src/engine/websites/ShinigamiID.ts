@@ -36,7 +36,7 @@ export default class extends DecoratableMangaScraper {
     private readonly apiURL = 'https://api.shinigami.io/v1/';
 
     public constructor() {
-        super('shinigamiid', 'Shinigami ID', 'https://s1.shinigami.mx', Tags.Language.Indonesian, Tags.Media.Manga, Tags.Media.Manhua, Tags.Media.Manhwa, Tags.Source.Scanlator, Tags.Accessibility.DomainRotation);
+        super('shinigamiid', 'Shinigami ID', 'https://s2.shinigami.mx', Tags.Language.Indonesian, Tags.Media.Manga, Tags.Media.Manhua, Tags.Media.Manhwa, Tags.Source.Scanlator, Tags.Accessibility.DomainRotation);
     }
 
     public override get Icon() {

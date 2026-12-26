@@ -1,33 +1,25 @@
 import { Tags } from '../Tags';
 import icon from './AstraToons.webp';
-import { Fetch, FetchJSON } from '../platform/FetchProvider';
-import { type MangaPlugin, Manga, Chapter, type Page, DecoratableMangaScraper } from '../providers/MangaPlugin';
+import { FetchJSON } from '../platform/FetchProvider';
+import { type MangaPlugin, Manga, DecoratableMangaScraper } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import type { Priority } from '../taskpool/DeferredTask';
-
-const websiteURL = 'https://new.astratoons.com';
-
-type APIManga = {
-    id: number;
-    title: string;
-    slug: string;
-};
 
 type APIMangas = {
-    data: APIManga[];
+    html: string;
+    has_next: boolean;
 };
 
-@Common.MangaCSS(/^{origin}\/comics\/[^/]+$/, 'body', body => ({
-    id: body.querySelector('main[x-data]').getAttribute('x-data').match(/\d+/).at(0),
-    title: body.querySelector<HTMLImageElement>('img.object-cover').alt.trim()
+@Common.MangaCSS(/^{origin}\/[^/]+\/$/, 'title')
+@Common.ChaptersMultiPageCSS<HTMLAnchorElement>('ul[data-lista] li a', Common.PatternLinkGenerator('{id}?page={page}'), 0, anchor => ({
+    id: anchor.pathname,
+    title: anchor.querySelector<HTMLSpanElement>('span.truncate').textContent.trim()
 }))
-@Common.PagesSinglePageCSS('div#reader-container canvas[data-src]', canvas => new URL(canvas.dataset.src, websiteURL).href)
+@Common.PagesSinglePageCSS('section[data-capitulo] img')
+@Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
-    private readonly apiURL = 'https://new.astratoons.com/api/';
-
     public constructor() {
-        super('astratoons', 'AstraToons', websiteURL, Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Portuguese, Tags.Source.Scanlator);
+        super('astratoons', 'AstraToons', 'https://astratoons.com', Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Portuguese, Tags.Source.Scanlator);
     }
 
     public override get Icon() {
@@ -37,36 +29,13 @@ export default class extends DecoratableMangaScraper {
     public override async FetchMangas(provider: MangaPlugin): Promise<Manga[]> {
         type This = typeof this;
         return Array.fromAsync(async function* (this: This) {
-            for (let page = 0, run = true; run && page < 1000; page++) {
-                const { data } = await FetchJSON<APIMangas>(new Request(new URL(`./comics?page=${page}`, this.apiURL)));
-                const mangas = data.map(({ id, title }) => new Manga(this, provider, `${id}`, title));
-                mangas.length > 0 ? yield* mangas : run = false;
-            }
-        }.call(this));
-    }
-
-    public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        type This = typeof this;
-        return Array.fromAsync(async function* (this: This) {
-            for (let page = 0, run = true; run && page < 1000; page++) {
-                const { html } = await FetchJSON<{ html: string }>(new Request(new URL(`./comics/${manga.Identifier}/chapters?page=${page}`, this.apiURL)));
+            for (let page = 1, run = true; run ; page++) {
+                const { html, has_next } = await FetchJSON<APIMangas>(new Request(new URL(`./manga/ajax/load-more-releases/?page=${page}`, this.URI)));
                 const doc = new DOMParser().parseFromString(html, 'text/html');
-                const chapters = [...doc.querySelectorAll<HTMLAnchorElement>('a')].map(anchor => {
-                    return new Chapter(this, manga, anchor.pathname, anchor.querySelector<HTMLSpanElement>('span.truncate').textContent.trim());
-                });
-                chapters.length > 0 ? yield* chapters : run = false;
+                const mangas = [...doc.querySelectorAll<HTMLAnchorElement>('article > a')].map(anchor => new Manga(this, provider, anchor.pathname, anchor.title.trim()));
+                yield* mangas;
+                run = has_next;
             }
         }.call(this));
-    }
-
-    public override async FetchImage(page: Page, priority: Priority, signal: AbortSignal): Promise<Blob> {
-        return this.imageTaskPool.Add(async () => {
-            return (await Fetch(new Request(page.Link, {
-                headers: {
-                    Referer: new URL(page.Parent.Identifier, this.URI).href,
-                    'Sec-Fetch-Site': 'same-origin'
-                },
-            }))).blob();
-        }, priority, signal);
     }
 }
