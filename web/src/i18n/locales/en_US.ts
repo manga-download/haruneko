@@ -288,6 +288,7 @@ const translations: VariantResource = {
   Tags_Language_French: '🇫🇷 French',
   Tags_Language_German: '🇩🇪 German',
   Tags_Language_Indonesian: '🇮🇩 Indonesian',
+  Tags_Language_Hungarian: '🇭🇺 Hungarian',
   Tags_Language_Italian: '🇮🇹 Italian',
   Tags_Language_Japanese: '🇯🇵 Japanese',
   Tags_Language_Korean: '🇰🇷 Korean',
