@@ -3,9 +3,12 @@ import icon from './PieScans.webp';
 import { DecoratableMangaScraper } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 
-@Common.MangaCSS(/^{origin}\/manga\/[^/]+\/$/, 'div.manga-details div.title h1')
-@Common.MangasMultiPageCSS('div.title a', Common.PatternLinkGenerator('/page/{page}/?s'), 0, Common.AnchorInfoExtractor(true))
-@Common.ChaptersSinglePageCSS<HTMLAnchorElement>('div.chapter-list ul li a', undefined, anchor => ({ id: anchor.pathname, title: anchor.querySelector<HTMLDivElement>('div.title').textContent.trim() }))
+@Common.MangaCSS(/^{origin}\/manga\/[^/]+\/$/, 'meta[property="og:image:alt"]')
+@Common.MangasMultiPageCSS('a.cover-card-link', Common.PatternLinkGenerator('/page/{page}/?s'), 0, Common.AnchorInfoExtractor(true))
+@Common.ChaptersSinglePageCSS<HTMLAnchorElement>('div.chapter-list ul li a', undefined, anchor => ({
+    id: anchor.pathname,
+    title: anchor.querySelector('.kmk-row__title').textContent.trim()
+}))
 @Common.PagesSinglePageCSS('div.chapter-images img')
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {

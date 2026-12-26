@@ -1,8 +1,66 @@
 import { Tags } from '../Tags';
 import icon from './IkigaiMangas.webp';
-import { Fetch, FetchWindowScript } from '../platform/FetchProvider';
+import { FetchWindowScript } from '../platform/FetchProvider';
+import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
 import { type Chapter, DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
+
+AddAntiScrapingDetection(async invoke => {
+    const result = await invoke<FetchRedirection>(`
+        new Promise(async (resolve, reject) => {
+            try {
+                const script = document.querySelector('script[type="qwik/json"]');
+                const state = JSON.parse(script.textContent);
+                const resolveRef = ref => {
+                    const index = parseInt(ref, 36);
+                    return state.objs[index];
+                };
+                const reader = state.objs.find(obj => obj && typeof obj === 'object' && 'chapter' in obj && 'pt' in obj);
+                const chapter = resolveRef(reader.chapter);
+                const chapterId = resolveRef(chapter.id);
+                const token = resolveRef(reader.pt);
+
+                const fetchPages = async () => {
+                    const response = await fetch('/rv/p/?c=' + encodeURIComponent(chapterId), {
+                        cache: 'no-store',
+                        headers: { 'x-rv': token }
+                    });
+                    if (!response.ok) throw new Error('Ikigai page verification failed: HTTP ' + response.status);
+                    const { pages } = await response.json();
+                    if (pages !== null && !Array.isArray(pages)) throw new Error('Invalid Ikigai page verification response');
+                    return pages;
+                };
+
+                if (await fetchPages() !== null) return resolve(${FetchRedirection.None});
+
+                let reloadScheduled = false;
+                Response.prototype.json = new Proxy(Response.prototype.json, {
+                    apply(target, response, args) {
+                        const result = Reflect.apply(target, response, args);
+                        if (new URL(response.url, window.location.href).pathname !== '/rv/p/') return result;
+                        return result.then(data => {
+                            if (data.pages !== null && !reloadScheduled) {
+                                reloadScheduled = true;
+                                setTimeout(() => window.location.reload(), 500);
+                                resolve(${FetchRedirection.Automatic});
+                            }
+                            return data;
+                        });
+                    }
+                });
+
+                const button = document.querySelector('section[aria-label="Resto del capítulo"] button');
+                button?.click();
+                button?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+                resolve(${FetchRedirection.Interactive});
+            } catch (error) {
+                reject(error);
+            }
+        });
+    `);
+    return result;
+}, /^https:\/\/visualikigai\.cmpunjabrashancard\.pk\/capitulo\/\d+/);
 
 // TODO: Add Novel support
 
@@ -38,9 +96,9 @@ export default class extends DecoratableMangaScraper {
     }
 
     public async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const response = await Fetch(new Request(new URL(chapter.Identifier, this.URI)));
-        const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
-        return [...doc.querySelectorAll<HTMLImageElement>(`div[${CSS.escape('q:key')}] img.w-full[onload][onerror]:not([src*="bannerikigai"])`)].map(({ src }) =>
-            new Page(this, chapter, new URL(src), { Referer: `${new URL(response.url).origin}/` }));
+        const pages = await FetchWindowScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), `
+            [...document.querySelectorAll('div[' + CSS.escape('q:key') + '] img.w-full[onload][onerror]:not([src*="bannerikigai"])')].map(img => img.src)
+        `, 0);
+        return pages.map(src => new Page(this, chapter, new URL(src), { Referer: `${this.URI.origin}/` }));
     }
 }

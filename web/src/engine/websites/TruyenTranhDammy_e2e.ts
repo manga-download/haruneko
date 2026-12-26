@@ -1,12 +1,12 @@
 ﻿import { TestFixture } from '../../../test/WebsitesFixture';
 
-const config = {
+new TestFixture({
     plugin: {
         id: 'truyentranhdammy',
         title: 'Truyện Nhà Meo'
     },
     container: {
-        url: 'https://truyentranhdammyy.site/manga/du-dich-tham-nhap/',
+        url: 'https://meomeoteam.site/manga/du-dich-tham-nhap/',
         id: JSON.stringify({ post: '10506', slug: '/manga/du-dich-tham-nhap/' }),
         title: 'Dụ Địch Thâm Nhập'
     },
@@ -19,6 +19,4 @@ const config = {
         size: 261_416,
         type: 'image/jpeg'
     }
-};
-
-new TestFixture(config).AssertWebsite();
+}).AssertWebsite();
