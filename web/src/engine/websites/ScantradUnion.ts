@@ -12,18 +12,23 @@ function ChapterInfoExtractor(element: HTMLDivElement) {
     return { id, title };
 }
 
-const pageScript = `
-    if(window.obj) {
-        obj.images.map(page => [obj.site_url, obj.all_manga_dir, obj.title + '_' + page.manga_id, 'ch_' + page.chapter_number, page.image_name].join('/'));
-    } else {
-       [...document.querySelectorAll('div.current-image img.manga-image')].map(img => img.src);
-    }
-`;
-
 @Common.MangaCSS(/^{origin}\/manga\/[^/]+\/$/, 'div.projet-description > h2')
 @Common.MangasMultiPageCSS('main article div.entry-post > h2 > a', Common.PatternLinkGenerator('/manga/page/{page}/'))
 @Common.ChaptersSinglePageCSS('div.name-chapter', undefined, ChapterInfoExtractor)
-@Common.PagesSinglePageJS(pageScript, 500)
+@Common.PagesSinglePageJS(`
+    new Promise(async (resolve, reject) => {
+        let imagesData = obj.images;
+        if (!imagesData) {
+            const response = await fetch(obj.images_url);
+            imagesData = await response.json();
+        }
+        const [, , manga_slug, chapter, image] = location.pathname.split('/');
+
+        resolve(imagesData.map(
+            img => location.origin + '/wp-manga/' + manga_slug + '_' + img.manga_id + '/ch_' + img.chapter_number + '/' + img.image_name
+        ));
+    })`
+, 500)
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 

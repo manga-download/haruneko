@@ -11,12 +11,12 @@ new TestFixture({
         title: 'Witch Hat Atelier'
     },
     child: {
-        id: 'BPtAZy',
-        title: 'Chapter 99 [Gamma]'
+        id: 'prIIkU',
+        title: 'Chapter 99 [Thunder]'
     },
     entry: {
         index: 2,
-        size: 293_743,
+        size: 300_010,
         type: 'image/avif'
     }
 }).AssertWebsite();

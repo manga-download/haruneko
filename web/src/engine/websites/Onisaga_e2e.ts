@@ -9,13 +9,13 @@ new TestFixture({
     container: {
         url: 'https://onisaga.com/title/the-boy-of-death',
         id: '/title/the-boy-of-death',
-        title: 'The Boy of Death',
-        timeout: 15_000
+        title: 'Hero Ticket',
+        timeout: 20_000
     },
     child: {
         id: '/read/the-boy-of-death/100560002',
         title: 'Chapter 1 [en]',
-        timeout: 15_000
+        timeout: 20_000
     },
     entry: {
         index: 1,
@@ -33,7 +33,7 @@ new TestFixture({
     container: {
         url: 'https://onisaga.com/title/one-room-ta',
         id: '/title/one-room-ta',
-        title: 'One Room TA',
+        title: 'One-Room TA',
     },
     child: {
         id: '/read/one-room-ta/103561771',

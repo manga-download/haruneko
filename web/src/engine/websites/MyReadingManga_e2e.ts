@@ -8,7 +8,7 @@ new TestFixture({
     container: {
         url: 'https://myreadingmanga.info/syaku-hare-to-mononoke-eng/',
         id: '/syaku-hare-to-mononoke-eng/',
-        title: '[syaku] Hare to Mononoke [Eng] (update c.10)'
+        title: '[syaku] Hare to Mononoke [Eng]'
     },
     child: {
         id: '/syaku-hare-to-mononoke-eng/6/',

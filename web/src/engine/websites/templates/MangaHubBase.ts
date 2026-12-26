@@ -7,6 +7,7 @@ import { Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from 
 import * as Common from '../decorators/Common';
 import { Delay } from '../../BackgroundTimers';
 import { GetBytesFromURLBase64, GetUTF8FromBytes } from '../../BufferEncoder';
+import { DecryptAES } from '../../Crypto';
 
 type GQLMangas = {
     search: {
@@ -48,10 +49,11 @@ type CryptoParams = {
 export class MangaHubBase extends DecoratableMangaScraper {
 
     private readonly localeAPI = `${this.URI.origin}/api/`;
-    private readonly apiURL = `${this.URI.origin}/graphql`;
+    private readonly graphqlURL = `${this.URI.origin}/graphql`;
     private readonly cdnURL = 'https://imgx.mghcdn.com';
     private token = '';
     private scope = '';
+    private cryptoEnabled = false;
 
     public WithScope(scope: string): MangaHubBase {
         this.scope = scope;
@@ -65,7 +67,7 @@ export class MangaHubBase extends DecoratableMangaScraper {
 
     private async RenewApiKey(): Promise<void> {
         this.token = RandomHex(32);
-        return FetchWindowScript(new Request(this.URI), `window.cookieStore.set('mhub_access', '${this.token}');`);
+        this.cryptoEnabled = await FetchWindowScript<boolean>(new Request(this.URI), `window.cookieStore.set('mhub_access', '${this.token}');window.App.chapterCryptoEnabled ?? false`, 750);
     }
 
     public override ValidateMangaURL(url: string): boolean {
@@ -105,8 +107,6 @@ export class MangaHubBase extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const cryptoParams = await FetchJSON<CryptoParams>(new Request(new URL('./chapter-crypto', this.localeAPI)));
-
         const { chapter: { pages } } = await this.FetchGQL<GQLPages>(`
             query ($scope: MangaSource, $manga: String!, $chapter: Float!) {
                 chapter(x: $scope, slug: $manga, number: $chapter) { pages }
@@ -119,15 +119,13 @@ export class MangaHubBase extends DecoratableMangaScraper {
 
         let jsonPages: JSONPages;
 
-        if (pages.startsWith('enc:v1')) {
+        if (this.cryptoEnabled && pages.startsWith('enc:v1')) {
+            const cryptoParams = await FetchJSON<CryptoParams>(new Request(new URL('./chapter-crypto', this.localeAPI)));
+
             const [, , keyId, iv, authTag, ciphertext] = pages.split(':');
             const keydata = cryptoParams.keys && keyId in cryptoParams.keys ? cryptoParams.keys[keyId] : cryptoParams.key;
-            const key = await crypto.subtle.importKey('raw', GetBytesFromURLBase64(keydata), { name: 'AES-GCM' }, !1, ['decrypt']);
-            const decrypted = await crypto.subtle.decrypt({
-                name: 'AES-GCM',
-                iv: GetBytesFromURLBase64(iv),
-                tagLength: 128
-            }, key, new Uint8Array([...GetBytesFromURLBase64(ciphertext), ...GetBytesFromURLBase64(authTag)]));
+
+            const decrypted = await DecryptAES(GetBytesFromURLBase64(ciphertext), GetBytesFromURLBase64(keydata), { name: 'AES-GCM', iv: GetBytesFromURLBase64(iv), additionalData: GetBytesFromURLBase64(authTag), tagLength: 128 });
             jsonPages = <JSONPages>JSON.parse(GetUTF8FromBytes(decrypted));
         } else {
             jsonPages = <JSONPages>JSON.parse(pages);
@@ -139,9 +137,9 @@ export class MangaHubBase extends DecoratableMangaScraper {
     }
 
     private async FetchGQL<T extends JSONElement>(query: string, variables: JSONObject, remainingRetryAttempts = 3): Promise<T> {
-        const request = new Request(new URL(this.apiURL), {
+        const request = new Request(new URL(this.graphqlURL), {
             headers: {
-                //'Origin': this.URI.origin,
+                'Origin': this.URI.origin,
                 'Referer': this.URI.href,
                 'X-MHub-Access': this.token,
             }

@@ -6,17 +6,18 @@ new TestFixture({
         title: 'Tempest Scans'
     },
     container: {
-        url: 'https://juratempe.st/explore/yalniz-yukselis-ragnarok',
-        id: 'yalniz-yukselis-ragnarok',
-        title: 'Yalnız Yükseliş: Ragnarök'
+        url: 'https://mangatempest.com/manga/yalniz-yukselis',
+        id: 'yalniz-yukselis',
+        title: 'Yalnız Yükseliş'
     },
     child: {
-        id: '13',
-        title: 'Bölüm 13',
+        id: '1891/200',
+        title: 'Bölüm 200',
+        timeout: 20_000
     },
     entry: {
-        index: 3,
-        size: 580_210,
-        type: 'image/avif'
+        index: 0,
+        size: 62_806,
+        type: 'image/webp'
     }
 }).AssertWebsite();

@@ -6,18 +6,17 @@ new TestFixture({
         title: 'Hayalistic'
     },
     container: {
-        url: 'https://hayalistic.online/manga/gorunus/',
-        id: JSON.stringify({ post: '3389', slug: '/manga/gorunus/' }),
+        url: 'https://hayalistic.online/series/gorunusculuk',
+        id: 'gorunusculuk',
         title: 'Görünüşçülük'
     },
     child: {
-        id: '/manga/gorunus/bolum-1/',
-        title: 'Bölüm 1 - Hyung Suk’un İki Bedeni Var (1)'
+        id: '1',
+        title: 'Bölüm 1'
     },
-    /* Need login
     entry: {
         index: 0,
-        size: 492_090,
-        type: 'image/jpeg'
-    }*/
+        size: 92_440,
+        type: 'image/webp'
+    }
 }).AssertWebsite();

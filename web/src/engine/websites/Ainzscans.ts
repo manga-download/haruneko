@@ -36,10 +36,10 @@ function CleanTitle(title: string, mangaTitle: string = '') {
 @Common.MangaCSS(/^{origin}\/comic\/[^/]+$/, 'section h1.text-white', (el, uri) => ({ id: uri.href.split('/').at(-1), title: CleanTitle(el.textContent.trim()) }))
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
-    private readonly apiUrl = 'https://api.ainzscans01.com/api/';
+    private readonly apiURL = `${this.URI.origin}/api/`;
 
     public constructor() {
-        super('ainzscans', 'Ainzscans', 'https://v3.ainzscans01.com', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Indonesian, Tags.Source.Scanlator, Tags.Accessibility.DomainRotation);
+        super('ainzscans', 'Ainzscans', 'https://v1.ainzscans.uk', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Indonesian, Tags.Source.Scanlator, Tags.Accessibility.DomainRotation);
     }
 
     public override get Icon() {
@@ -55,7 +55,7 @@ export default class extends DecoratableMangaScraper {
         type This = typeof this;
         return Array.fromAsync(async function* (this: This) {
             for (let page = 1, run = true; run; page++) {
-                const { data } = await FetchJSON<APIMangas>(new Request(new URL(`./search?type=COMIC&limit=100&page=${page}&sort=latest&order=desc`, this.apiUrl)));
+                const { data } = await FetchJSON<APIMangas>(new Request(new URL(`./search?type=COMIC&limit=100&page=${page}&sort=latest&order=desc`, this.apiURL)));
                 const mangas = data.map(({ slug, title }) => new Manga(this, provider, slug, CleanTitle(title)));
                 mangas.length > 0 ? yield* mangas : run = false;
             }
@@ -63,14 +63,14 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        const { units } = await FetchJSON<APIManga>(new Request(new URL(`./series/comic/${manga.Identifier}`, this.apiUrl)));
+        const { units } = await FetchJSON<APIManga>(new Request(new URL(`./series/comic/${manga.Identifier}`, this.apiURL)));
         return units
             .sort((self, other) => parseFloat(other.sort_number) - parseFloat(self.sort_number))
             .map(({ number, slug }) => new Chapter(this, manga, slug, `Chapter ${parseFloat(number) }`));
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const { chapter: { pages } } = await FetchJSON<APIPages>(new Request(new URL(`./series/comic/${chapter.Parent.Identifier}/chapter/${chapter.Identifier}`, this.apiUrl)));
-        return pages.map(({ image_url: url }) => new Page(this, chapter, new URL(url, this.apiUrl)));
+        const { chapter: { pages } } = await FetchJSON<APIPages>(new Request(new URL(`./series/comic/${chapter.Parent.Identifier}/chapter/${chapter.Identifier}`, this.apiURL)));
+        return pages.map(({ image_url: url }) => new Page(this, chapter, new URL(url, this.apiURL)));
     }
 }
