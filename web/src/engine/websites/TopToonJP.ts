@@ -68,44 +68,28 @@ export default class extends DecoratableMangaScraper {
     }
 
     private async FetchAPI<T extends JSONElement>(endpoint: string, deriveKey: boolean = false): Promise<T> {
-        const date = new Date();
-        const timestamp = date.getTime();
-        const apiKey = 'SUPERCOOLAPIKEY2021#@#(';
-        const iterations = 257;
-        return await FetchJSON<T>(new Request(new URL(endpoint, this.apiURL), {
+        const timestamp = Date.now();
+        return FetchJSON<T>(new Request(new URL(endpoint, this.apiURL), {
             method: 'POST',
             headers: {
-                Origin: this.URI.origin,
-                Referer: this.URI.href,
-                deviceId: this.deviceId,
-                'image-type': 'webp',
-                'is-Native': '0',
-                language: 'ja',
-                offset: '0',
-                'package-name': '',
-                'local-datetime': `${date.getFullYear()}-${date.getMonth()}-${date.getFullYear()} ${date.getHours()}:${date.getMinutes()}:${date.getSeconds()}`,
-                'therok-key': '',
-                timestamp: `${timestamp}`,
-                timezone: 'America/New_York',
-                ua: 'web',
-                'user-id': '0',
-                'version': '2.0.0',
-                'x-api-key': !deriveKey ? apiKey : await this.DeriveKey(timestamp, this.deviceId, iterations),
-                'x-origin': 'www.toptoon.jp',
-                'x-referer': this.URI.href
+                'Language': 'ja',
+                'DeviceId': this.deviceId,
+                'Timestamp': `${timestamp}`,
+                'X-Api-Key': !deriveKey ? 'SUPERCOOLAPIKEY2021#@#(' : await this.DeriveKey(257, timestamp),
             }
         }));
     }
 
-    private async DeriveKey(timestamp: number, deviceId: string, iterations: number): Promise<string> {
-        const message = deviceId.toString().replace(/-/g, `${timestamp}`);
+    private async DeriveKey(iterations: number, timestamp: number): Promise<string> {
+        const message = this.deviceId.replace(/-/g, `${timestamp}`);
         const hash = GetHexFromBytes(await HashUTF8('SHA-256', message));
-        const keyMaterial = await crypto.subtle.importKey('raw', GetBytesFromUTF8(`${deviceId}|${timestamp}`), { name: 'PBKDF2' }, false, ['deriveBits']);
-
-        const derivedBits = await crypto.subtle.deriveBits(
-            { name: 'PBKDF2', salt: GetBytesFromUTF8(hash), iterations: iterations, hash: 'SHA-512' },
-            keyMaterial, hash.length * 8
-        );
+        const baseKey = await crypto.subtle.importKey('raw', GetBytesFromUTF8(`${this.deviceId}|${timestamp}`), { name: 'PBKDF2' }, false, ['deriveBits']);
+        const derivedBits = await crypto.subtle.deriveBits({
+            name: 'PBKDF2',
+            hash: 'SHA-512',
+            salt: GetBytesFromUTF8(hash),
+            iterations
+        }, baseKey, hash.length * 8);
 
         return GetBase64FromBytes(new Uint8Array(derivedBits));
     }

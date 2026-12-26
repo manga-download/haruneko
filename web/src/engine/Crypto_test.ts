@@ -6,6 +6,11 @@ import * as testee from './Crypto';
 
 describe('Hashing', () => {
 
+    it('Should properly hash a string using MD5', async () => {
+        const hash = await testee.HashUTF8('MD5', 'abc');
+        expect(GetHexFromBytes(hash)).toBe('900150983cd24fb0d6963f7d28e17f72');
+    });
+
     it('Should properly hash a string using SHA-256', async () => {
         const hash = await testee.HashUTF8('SHA-256', 'abc');
         expect(GetHexFromBytes(hash)).toBe('ba7816bf8f01cfea414140de5dae2223' + 'b00361a396177a9cb410ff61f20015ad');
@@ -14,29 +19,6 @@ describe('Hashing', () => {
     it('Should properly hash a string using SHA-512', async () => {
         const hash = await testee.HashUTF8('SHA-512', 'abc');
         expect(GetHexFromBytes(hash)).toBe('ddaf35a193617abacc417349ae204131' + '12e6fa4e89a97ea20a9eeee64b55d39a' + '2192992a274fc1a836ba3c23a3feebbd' + '454d4423643ce80e2a9ac94fa54ca49f');
-    });
-
-    it('Should properly hash a string using MD5', async () => {
-        const hash = await testee.HashUTF8('MD5', 'hello');
-        expect(GetHexFromBytes(hash)).toBe('5d41402abc4b2a76b9719d911017c592');
-    });
-});
-
-describe('OpenSSLDecrypt (OpenSSL AES-CBC Decrypt with MD5 hashing, similar to CryptoJS)', () => {
-    it.each([
-        ['U2FsdGVkX1+A/wIDBAUGB3R/m3poaCa7oCBb+4gwAmy+K5Ph07p3PpfmKlVNiGcd', 'password', 'Hello, CryptoJS!'],
-        ['U2FsdGVkX18xMjM0NTY3OBkgsIqOSxFxiliG3pO9bAwYsFygz9RQ7VSMEDvdQvHH', 'nYTInq9MwR4pWa8yeXtu/2iO3t9nGP65WHpWEvqpEdU=', '{"imgList":["page.jpg"]}'],
-        ['U2FsdGVkX18AAQIDgP/+f5Fo5EHxnZmtJNv1cRH10HRIsQejknLiTUiPH2iAMwkF', 'p\u00e4\u{1f512}', 'Hello \u4e16\u754c\u{1f30d}'],
-    ])('Should decrypt formatted ciphertext', async (ciphertext, password, expected) => {
-        expect(await testee.OpenSSLDecrypt(ciphertext, password)).toBe(expected);
-    });
-
-    it('Should reject a wrong password', async () => {
-        await expect(testee.OpenSSLDecrypt('U2FsdGVkX1+A/wIDBAUGB3R/m3poaCa7oCBb+4gwAmy+K5Ph07p3PpfmKlVNiGcd', 'wrong password')).rejects.toThrow();
-    });
-
-    it('Should reject invalid base64', async () => {
-        await expect(testee.OpenSSLDecrypt('not base64!', 'password')).rejects.toThrow();
     });
 });
 

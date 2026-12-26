@@ -7,6 +7,7 @@ import type { Priority } from '../taskpool/DeferredTask';
 import { GetBytesFromURLBase64, GetBytesFromUTF8, GetURLBase64FromBytes } from '../BufferEncoder';
 import DeScramble from '../transformers/ImageDescrambler';
 import { FisherYates, LCG } from '../Random';
+import { DecryptAES } from '../Crypto';
 
 type APIResult<T> = {
     data: T;
@@ -79,21 +80,15 @@ class DRMprovider {
             { name: 'HKDF', hash: 'SHA-256', salt: GetBytesFromURLBase64(parameters.salt), info: GetBytesFromUTF8('duck-reader-wrap-v1') },
             hkdfKey, { name: 'AES-GCM', length: 256 }, false, ['decrypt']
         );
+
         const rawPageKey = await crypto.subtle.decrypt(
             { name: 'AES-GCM', iv: GetBytesFromURLBase64(parameters.wrapIv), additionalData: GetBytesFromURLBase64(parameters.wrapAad), tagLength: 128 },
             wrappingKey, GetBytesFromURLBase64(parameters.wrappedKey)
         );
-        const pageKey = await crypto.subtle.importKey('raw', rawPageKey, { name: 'AES-GCM' }, false, ['decrypt']);
-        const plaintext = await crypto.subtle.decrypt(
-            {
-                name: 'AES-GCM',
-                iv: encrypted.slice(4, 16),
-                additionalData: GetBytesFromURLBase64(parameters.contentAad),
-                tagLength: 128
-            },
-            pageKey,
-            new Uint8Array(encrypted).slice(16)
-        );
+
+        const plaintext = await DecryptAES(encrypted.slice(16), rawPageKey,
+            { name: 'AES-GCM', iv: encrypted.slice(4, 16), additionalData: GetBytesFromURLBase64(parameters.contentAad), tagLength: 128 });
+
         return Common.GetTypedData(plaintext);
     }
 }

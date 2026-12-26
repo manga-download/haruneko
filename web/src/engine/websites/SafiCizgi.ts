@@ -252,6 +252,7 @@ export default class extends DecoratableMangaScraper {
         }, priority, signal);
     }
 
+    // TODO: Simplify this
     private async SendHeartBeat(chapterId: string, pageIndex: number): Promise<void> {
         const safePageIndex = Math.max(0, pageIndex);
 

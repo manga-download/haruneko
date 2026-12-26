@@ -19,7 +19,6 @@ type APIManga = {
 type APIChapter = {
     link?: string;
     chapter: number;
-    img: string[];
     versions?: {
         link: string;
         joint: {
@@ -29,7 +28,7 @@ type APIChapter = {
 };
 
 type APIPages = {
-    chapter: APIChapter;
+    img: string[];
 };
 
 @Common.ImageAjax(undefined, true)
@@ -83,7 +82,7 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const { chapter: { img } } = await FetchJSON<APIPages>(new Request(new URL(`./chapters/see/${chapter.Identifier}`, this.apiURL)));
-        return img.filter(page => page).map(page => new Page(this, chapter, new URL(page), { Referer: this.URI.href }));
+        const { img } = await FetchJSON<APIPages>(new Request(new URL(`./chapters/see_new/${chapter.Identifier}`, this.apiURL)));
+        return img.map(page => new Page(this, chapter, new URL(page), { Referer: this.URI.href }));
     }
 }

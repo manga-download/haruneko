@@ -6,12 +6,12 @@ new TestFixture({
         title: 'Rawkuma'
     },
     container: {
-        url: 'https://rawkuma.net/manga/jujutsu-kaisen/',
-        id: '/manga/jujutsu-kaisen/',
+        url: 'https://rawkuma.net/series/jujutsu-kaisen',
+        id: '/series/jujutsu-kaisen',
         title: 'Jujutsu Kaisen'
     },
     child: {
-        id: '/manga/jujutsu-kaisen/chapter-1.101436/',
+        id: '/series/jujutsu-kaisen/chapter/1',
         title: 'Chapter 1',
     },
     entry: {

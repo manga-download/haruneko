@@ -81,7 +81,6 @@ export class FetchProvider {
         if ((<string>result.referer)?.includes(this.#appHostname)) delete result.referer;
 
         return {
-            cancel: false,
             requestHeaders: result,
         };
     }
@@ -105,7 +104,6 @@ export class FetchProvider {
             });
 
         return {
-            cancel: false,
             responseHeaders: Object.fromEntries(result),
         };
     }
