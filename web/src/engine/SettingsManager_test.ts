@@ -584,9 +584,9 @@ describe('Directory', () => {
     describe('Constructor', () => {
 
         it('Should construct with correct parameters', async () => {
-            const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, { name: '/path/file', kind: 'directory' } as FileSystemDirectoryHandle);
+            const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, '/path/file');
 
-            expect(testee.Value.name).toBe('/path/file');
+            expect(testee.Value).toBe('/path/file');
             expect(testee.ID).toBe('[ID]:Path');
             expect(testee.Label).toBe('[RES]:Label');
             expect(testee.Description).toBe('[RES]:Description');
@@ -596,16 +596,16 @@ describe('Directory', () => {
     describe('Value', () => {
 
         it('Should correctly set value', async () => {
-            const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, { name: '/path/file', kind: 'directory' } as FileSystemDirectoryHandle);
-            testee.Value = { name: '/path/directory', kind: 'directory' } as FileSystemDirectoryHandle;
-            expect(testee.Value.name).toBe('/path/directory');
+            const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, '/path/file');
+            testee.Value = '/path/directory';
+            expect(testee.Value).toBe('/path/directory');
         });
     });
 
     describe('ValueChanged', () => {
 
         it('Should not notify on value unchanged when subscribed', async () => {
-            const directory = { name: '/path/file', kind: 'directory' } as FileSystemDirectoryHandle;
+            const directory = '/path/file';
             const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, directory);
 
             const callback = vi.fn();
@@ -616,23 +616,23 @@ describe('Directory', () => {
         });
 
         it('Should not notify on value changed when unsubscribed', async () => {
-            const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, { name: '/path/file', kind: 'directory' } as FileSystemDirectoryHandle);
+            const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, '/path/file');
 
             const callback = vi.fn();
             testee.Subscribe(callback);
             testee.Unsubscribe(callback);
-            testee.Value = { name: '/path/directory', kind: 'directory' } as FileSystemDirectoryHandle;
+            testee.Value = '/path/directory';
 
             expect(callback).toHaveBeenCalledTimes(0);
         });
 
         it('Should notify on value changed when subscribed', async () => {
-            const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, { name: '/path/file', kind: 'directory' } as FileSystemDirectoryHandle);
+            const testee = new Directory('[ID]:Path', '[RES]:Label' as EngineResourceKey, '[RES]:Description' as EngineResourceKey, '/path/file');
 
             const callback = vi.fn();
             testee.Subscribe(callback);
             testee.Subscribe(callback);
-            testee.Value = { name: '/path/directory', kind: 'directory' } as FileSystemDirectoryHandle;
+            testee.Value = '/path/directory';
 
             expect(callback).toHaveBeenCalledTimes(1);
             expect(callback).toHaveBeenCalledWith(testee.Value, undefined);
