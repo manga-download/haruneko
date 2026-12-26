@@ -6,7 +6,7 @@ new TestFixture({
         title: 'Syosetu'
     },
     container: {
-        url: 'https://syosetu.toys/manga/どれが恋かがわからない-raw-free/',
+        url: 'https://syosetu.pink/manga/どれが恋かがわからない-raw-free/',
         id: encodeURI('/manga/どれが恋かがわからない-raw-free/'),
         title: 'どれが恋かがわからない'
     },
@@ -16,7 +16,7 @@ new TestFixture({
     },
     entry: {
         index: 0,
-        size: 174_197,
+        size: 269_955,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

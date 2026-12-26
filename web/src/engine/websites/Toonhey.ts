@@ -21,7 +21,7 @@ function CleanTitle(...elements: string[]) {
 export default class extends DecoratableMangaScraper {
 
     public constructor() {
-        super('toonhey', 'Toonhey', 'https://toonhey.com', Tags.Media.Manhwa, Tags.Source.Official, Tags.Language.English, Tags.Rating.Pornographic);
+        super('toonhey', 'Toonhey', 'https://toonhey.net', Tags.Media.Manhwa, Tags.Source.Official, Tags.Language.English, Tags.Rating.Pornographic);
     }
 
     public override get Icon() {

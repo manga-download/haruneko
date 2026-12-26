@@ -151,7 +151,7 @@ export default class extends DecoratableMangaScraper {
     public override async FetchPages(chapter: Chapter): Promise<Grouple.MirroredPage[]> {
         const pagesData = await FetchNextJS<{ pages: { url: string }[]; }>(new Request(new URL(chapter.Identifier, this.URI)), data => 'pages' in data && Array.isArray(data['pages']));
         if (pagesData) {
-            return pagesData.pages.map(({ url }) => new Page(this, chapter, new URL(url, this.URI)));
+            return pagesData.pages.map(({ url }) => new Page(this, chapter, new URL(url, this.URI), { Mirrors: [] }));
         };
 
         // Adult content is bugged because 'age confirmation' cookie is required to download pictures but is inaccessible
