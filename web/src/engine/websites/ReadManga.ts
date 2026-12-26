@@ -5,7 +5,7 @@ import * as Common from './decorators/Common';
 import * as Grouple from './decorators/Grouple';
 
 @Common.MangaCSS(/^{origin}\/[^/]+$/, Grouple.queryMangaTitle)
-@Common.MangasMultiPageCSS(Grouple.queryMangas, Grouple.MangasLinkGenerator, 0)
+@Grouple.MangasMultiPageAJAX()
 @Common.ChaptersSinglePageJS(Grouple.chapterScript, 500)// TODO: Randomly redirects to Usagi
 @Grouple.PagesSinglePageJS()
 @Grouple.ImageWithMirrors()
