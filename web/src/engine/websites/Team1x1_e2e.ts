@@ -6,7 +6,7 @@ new TestFixture( {
         title: 'Team X'
     },
     container: {
-        url: 'https://olympustaff.com/series/villain-is-here',
+        url: 'https://fareeqx.com/series/villain-is-here',
         id: '/series/villain-is-here',
         title: 'Villain Is Here'
     },

@@ -6,17 +6,17 @@ new TestFixture({
         title: 'RuManhua'
     },
     container: {
-        url: 'https://www.rumanhua.org/news/507050',
-        id: '/news/507050',
+        url: 'https://rumanhua2.com/IVpdZVq/',
+        id: 'IVpdZVq',
         title: '纯情丫头火辣辣'
     },
     child: {
-        id: '/show/oXKl3hlDG5.html',
+        id: '/IVpdZVq/IWKXKKq.html',
         title: '第1话'
     },
     entry: {
         index: 1,
-        size: 106_778,
-        type: 'image/webp'
+        size: 138_354,
+        type: 'image/jpeg'
     }
 }).AssertWebsite();

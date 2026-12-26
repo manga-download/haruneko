@@ -1,50 +1,85 @@
 import { Tags } from '../Tags';
 import icon from './RuManhua.webp';
-import { type Chapter, DecoratableMangaScraper, Page } from '../providers/MangaPlugin';
+import { Chapter, DecoratableMangaScraper, Manga, type MangaPlugin, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { FetchWindowScript } from '../platform/FetchProvider';
-import type { Priority } from '../taskpool/DeferredTask';
-import { GetBytesFromUTF8 } from '../BufferEncoder';
-import { DecryptAES } from '../Crypto';
+import { FetchJSON, FetchWindowPreloadScript } from '../platform/FetchProvider';
 
-type ImagesData = {
-    source_id: string;
-    images: string[];
+type APIResult<T> = {
+    data: T;
 };
 
-type PageParameters = {
-    encrypted: boolean;
-};
+type APIMangas = APIResult<{
+    id: string;
+    bookName: string;
+}[]>;
 
-@Common.MangaCSS(/^{origin}\/news\/\d+$/, 'div.comicInfo p.title', Common.WebsiteInfoExtractor({ queryBloat: 'span' }))
-@Common.MangasMultiPageCSS('div.ib.info p.title a', Common.PatternLinkGenerator('/category/page/{page}'))
-@Common.ChaptersSinglePageCSS('div#chapterlistload a.ib', undefined, undefined, true)
+type APIChapters = APIResult<{
+    chapterid: string;
+    chaptername: string;
+}[]>;
+
+@Common.MangaCSS(/^{origin}\/[^/]+\/$/, 'div.book-name h1', (el, uri) => ({
+    id: uri.pathname.split('/').filter(Boolean).at(-1),
+    title: el.textContent.trim()
+}))
+@Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
     public constructor() {
-        super('rumanhua', 'RuManhua', 'https://www.rumanhua.org', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Chinese, Tags.Source.Aggregator);
+        super('rumanhua', 'RuManhua', 'https://rumanhua2.com', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Chinese, Tags.Source.Aggregator);
     }
 
     public override get Icon() {
         return icon;
     }
 
-    public override async FetchPages(chapter: Chapter): Promise<Page<PageParameters>[]> {
-        const { source_id: id, images } = await FetchWindowScript<ImagesData>(new Request(new URL(chapter.Identifier, this.URI)), 'params', 1500);
-        return images.map(image => {
-            return id !== "12" || /^https:\/\//.test(image) ?
-                new Page<PageParameters>(this, chapter, new URL(image), { Referer: this.URI.href, encrypted: false }) :
-                new Page<PageParameters>(this, chapter, new URL(/^https:\/\//.test(image) ? image : `https://img1.baipiaoguai.org${image}`), { Referer: this.URI.href, encrypted: true });
-        });
+    public override async FetchMangas(provider: MangaPlugin): Promise<Manga[]> {
+        type This = typeof this;
+        return Array.fromAsync(async function* (this: This) {
+            for (let page = 1, run = true; run; page++) {
+                const { data } = await FetchJSON<APIMangas>(new Request(new URL(`/data/sort`, this.URI), {
+                    method: 'POST',
+                    body: new URLSearchParams({ p: `${page}`, s: '1' })
+                }));
+                const mangas = (Array.isArray(data) ? data : []).map(({ id, bookName }) => new Manga(this, provider, id, bookName));
+                mangas.length > 0 ? yield* mangas : run = false;
+            }
+        }.call(this));
     }
 
-    public override async FetchImage(page: Page<PageParameters>, priority: Priority, signal: AbortSignal): Promise<Blob> {
-        const blob = await Common.FetchImageAjax.call(this, page, priority, signal);
-        return page.Parameters.encrypted ? this.DecryptImage(await blob.arrayBuffer()) : blob;
+    public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
+        const chapters = await Common.FetchChaptersSinglePageCSS.call(this, manga, 'div.chaplist-box ul li a');
+        const { data } = await FetchJSON<APIChapters>(new Request(new URL(`/morechapter`, this.URI), {
+            method: 'POST',
+            body: new URLSearchParams({ id: manga.Identifier })
+        }));
+        const moreChapters = (Array.isArray(data) ? data : []).map(({ chapterid, chaptername }) => new Chapter(this, manga, `/${manga.Identifier}/${chapterid}.html`, chaptername));
+        return [...chapters, ...moreChapters];
     }
 
-    private async DecryptImage(encrypted: ArrayBuffer): Promise<Blob> {
-        const ivAndKey = GetBytesFromUTF8('my2ecret782ecret');
-        return Common.GetTypedData(await DecryptAES(encrypted, ivAndKey, { name: 'AES-CBC', iv: ivAndKey }));
+    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const eventName = crypto.randomUUID();
+        const PageScript = `
+            new Promise( resolve => {
+                    window.addEventListener('${eventName}', event => resolve(event.detail), { once: true });
+            });
+        `;
+
+        const PagePreloadScript = `
+            JSON.parse = new Proxy(JSON.parse, {
+                apply(target, thisArg, argArray) {
+                    const result = Reflect.apply(target, thisArg, argArray);
+                    try{
+                        if (Array.isArray(result) && result.every(el => el.length > 0 && el.startsWith('https'))){
+                            setInterval(() => window.dispatchEvent(new CustomEvent('${eventName}', { detail: result })), 250);
+                        }
+                    } catch {}
+                    return result;
+                }
+            });
+        `;
+
+        const data = await FetchWindowPreloadScript<string[]>(new Request(new URL(chapter.Identifier, this.URI)), PagePreloadScript, PageScript);
+        return data.map(image => new Page(this, chapter, new URL(image), { Referer: this.URI.href }));
     }
 }

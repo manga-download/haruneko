@@ -6,6 +6,11 @@ import * as testee from './Crypto';
 
 describe('Hashing', () => {
 
+    it('Should properly hash a string using MD5', async () => {
+        const hash = await testee.HashUTF8('MD5', 'abc');
+        expect(GetHexFromBytes(hash)).toBe('900150983cd24fb0d6963f7d28e17f72');
+    });
+
     it('Should properly hash a string using SHA-256', async () => {
         const hash = await testee.HashUTF8('SHA-256', 'abc');
         expect(GetHexFromBytes(hash)).toBe('ba7816bf8f01cfea414140de5dae2223' + 'b00361a396177a9cb410ff61f20015ad');
@@ -14,11 +19,6 @@ describe('Hashing', () => {
     it('Should properly hash a string using SHA-512', async () => {
         const hash = await testee.HashUTF8('SHA-512', 'abc');
         expect(GetHexFromBytes(hash)).toBe('ddaf35a193617abacc417349ae204131' + '12e6fa4e89a97ea20a9eeee64b55d39a' + '2192992a274fc1a836ba3c23a3feebbd' + '454d4423643ce80e2a9ac94fa54ca49f');
-    });
-
-    it('Should properly hash a string using MD5', async () => {
-        const hash = await testee.HashUTF8('MD5', 'hello');
-        expect(GetHexFromBytes(hash)).toBe('5d41402abc4b2a76b9719d911017c592');
     });
 });
 

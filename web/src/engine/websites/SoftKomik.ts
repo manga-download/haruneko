@@ -1,9 +1,8 @@
 import { Tags } from '../Tags';
 import icon from './SoftKomik.webp';
 import * as Common from './decorators/Common';
-import { DecoratableMangaScraper, Manga, type MangaPlugin } from '../providers/MangaPlugin';
-import { FetchJSON, FetchWindowPreloadScript } from '../platform/FetchProvider';
-import { RandomText } from '../Random';
+import { type Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from '../providers/MangaPlugin';
+import { FetchJSON, FetchWindowScript, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import { Delay } from '../BackgroundTimers';
 
 type APIMangas = {
@@ -29,7 +28,7 @@ class DRMProvider {
 
         if (this.#auth?.ex > Date.now()) return;
 
-        const eventName = RandomText(Math.random() * 8 + 8);
+        const eventName = crypto.randomUUID();
         this.#auth = await FetchWindowPreloadScript<TokenData>(new Request(new URL('/komik/list', this.uri)), `
             JSON.parse = new Proxy(JSON.parse, {
                 apply: function(target, thisArg, argArray) {
@@ -41,9 +40,7 @@ class DRMProvider {
                 }
             });
         `, `
-            new Promise(resolve => {
-                window.addEventListener('${eventName}', event => resolve(event.detail), { once: true });
-            });
+            new Promise(resolve => window.addEventListener('${eventName}', event => resolve(event.detail), { once: true }));
         `);
     }
 
@@ -60,9 +57,8 @@ class DRMProvider {
 }
 
 @Common.MangaCSS(/^{origin}\/[^/]+$/, 'div.bg-content.title h1', (element, uri) => ({ id: uri.pathname.split('/').at(-1), title: element.textContent.trim() }))
-@Common.ChaptersSinglePageJS(`[...document.querySelectorAll('div.chapter-list a')].map(el => ({ id: el.pathname, title:el.textContent.trim() }))`, 1500)
-@Common.PagesSinglePageJS(`[...document.querySelectorAll('div.container-img img')].map(img => img.src)`, 2500)
-@Common.ImageAjax(true)
+@Common.ChaptersSinglePageJS(`[...document.querySelectorAll('div.chapter-list a')].map(anchor => ({ id: anchor.pathname, title: anchor.textContent.trim() }))`, 1500)
+@Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
     #drm: DRMProvider = new DRMProvider(this.URI, new URL('https://v2.softdevices.my.id/'));
@@ -85,5 +81,21 @@ export default class extends DecoratableMangaScraper {
                 await Delay(1000);
             }
         }.call(this));
+    }
+
+    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const request = new Request(new URL(chapter.Identifier, this.URI));
+        const images = await FetchWindowScript<string[]>(request, `
+            new Promise(resolve => {
+                const containers = document.body.querySelectorAll('div[data-reader-page-index]');
+                // TODO: Scroll will not work in NW when window is hidden
+                setInterval(() => window.scrollBy({ top: 768, left: 0, behavior: 'instant' }), 25);
+                setInterval(async () => {
+                    const images = document.body.querySelectorAll('div[data-reader-page-index] img[src]:not([src=""])');
+                    if (images.length === containers.length) resolve([...images].map(({ src }) => src));
+                }, 250);
+            });
+        `, 2500);
+        return images.map(link => new Page(this, chapter, new URL(link), { Referer: request.url }));
     }
 }
