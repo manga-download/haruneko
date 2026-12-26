@@ -4,6 +4,7 @@ import { Fetch, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import { DecoratableMangaScraper, Manga, Chapter, Page, type MangaPlugin } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { GetBytesFromHex, GetBytesFromUTF8, GetURLBase64FromBytes } from '../BufferEncoder';
+import { DecryptAES } from '../Crypto';
 
 type APIKeys = {
     prefix: string;
@@ -119,8 +120,7 @@ export default class extends DecoratableMangaScraper {
         if (!response.headers.get('x-enc')) return response.json() as Promise<T>;
 
         const encryptedData = new Uint8Array(await response.arrayBuffer());
-        const cryptoKey = await crypto.subtle.importKey('raw', GetBytesFromHex(this.apiKeys.decryptionKey), { name: 'AES-GCM' }, false, ['decrypt']);
-        const decryptedBuffer = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: encryptedData.slice(0, 12), }, cryptoKey, encryptedData.slice(12));
+        const decryptedBuffer = await DecryptAES(encryptedData.slice(12), GetBytesFromHex(this.apiKeys.decryptionKey), { name: 'AES-GCM', iv: encryptedData.slice(0, 12) });
 
         //decompress the decrypted data using the Deflate algorithm and parse it as JSON
         const textResponse = await new Response(new Blob([decryptedBuffer]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();

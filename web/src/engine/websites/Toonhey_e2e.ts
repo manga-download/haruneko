@@ -6,7 +6,7 @@ new TestFixture({
         title: 'Toonhey'
     },
     container: {
-        url: 'https://toonhey.com/en/outlaw-girl/83g3jisR.html',
+        url: 'https://toonhey.net/en/outlaw-girl/83g3jisR.html',
         id: '/en/outlaw-girl/83g3jisR.html',
         title: 'Outlaw Girl'
     },
