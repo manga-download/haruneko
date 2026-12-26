@@ -3,22 +3,31 @@ import icon from './Baozimh.webp';
 import { type Chapter, DecoratableMangaScraper, Page, type MangaPlugin, Manga } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { FetchHTML, FetchJSON } from '../platform/FetchProvider';
+import { AddAntiScrapingDetection, FetchRedirection } from '../platform/AntiScrapingDetection';
 
 type APIMangas = {
     items: {
         comic_id: string;
         name: string;
-    }[]
+    }[];
 };
 
+AddAntiScrapingDetection(async (invoke) => {
+    const result = await invoke<boolean>(`document.documentElement.innerHTML.indexOf('/__gatekeeper_challenge/') > -1`);
+    return result ? FetchRedirection.Automatic : undefined;
+}, /https:\/\/tw\.baozimh\.com/);
+
 @Common.MangaCSS(/^{origin}\/comic\/[^/]+/, '.comics-detail__title')
-@Common.ChaptersSinglePageCSS<HTMLAnchorElement>('a.comics-chapters__item', undefined, anchor => ({ id: anchor.pathname + anchor.search, title: anchor.text.trim() }))
+@Common.ChaptersSinglePageCSS<HTMLAnchorElement>('a.comics-chapters__item', undefined, anchor => ({
+    id: anchor.pathname + anchor.search,
+    title: anchor.text.trim()
+}))
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
-    private readonly apiUrl = 'https://www.baozimh.com/api/bzmhq/';
+    private readonly apiURL = 'https://tw.baozimh.com/api/bzmhq/';
 
     public constructor() {
-        super('baozimh', `包子漫書 (baozimh)`, 'https://www.baozimh.com', Tags.Language.Chinese, Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Source.Aggregator);
+        super('baozimh', `包子漫書 (baozimh)`, 'https://tw.baozimh.com', Tags.Language.Chinese, Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Source.Aggregator);
     }
 
     public override get Icon() {
@@ -29,7 +38,7 @@ export default class extends DecoratableMangaScraper {
         type This = typeof this;
         return Array.fromAsync(async function* (this: This) {
             for (let page = 1, run = true; run; page++) {
-                const { items } = await FetchJSON<APIMangas>(new Request(new URL(`./amp_comic_list?type=all&region=all&filter=*&page=${page}&limit=200`, this.apiUrl)));
+                const { items } = await FetchJSON<APIMangas>(new Request(new URL(`./amp_comic_list?type=all&region=all&filter=*&page=${page}&limit=200`, this.apiURL)));
                 const mangas = items.map(({ comic_id: id, name }) => new Manga(this, provider, `/comic/${id}`, name.trim()));
                 mangas.length > 0 ? yield* mangas : run = false;
             }

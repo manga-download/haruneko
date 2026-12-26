@@ -8,7 +8,7 @@ new TestFixture({
         title: '週刊少年マガジ (Weekly Shonen Magazine & Pocket Magazine)',
     },
     container: {
-        url: 'https://pocket.shonenmagazine.com/title/02373/episode/3861164',
+        url: 'https://pocket.shonenmagazine.com/title/02373/episode/386116',
         id: '2373',
         title: 'もののけの乱'
     },

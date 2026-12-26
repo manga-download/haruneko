@@ -6,17 +6,17 @@ new TestFixture({
         title: 'Anime-Sama'
     },
     container: {
-        url: 'https://anime-sama.to/catalogue/alice-in-borderland/',
+        url: 'https://anime-sama.tv/catalogue/alice-in-borderland/',
         id: '/catalogue/alice-in-borderland/',
         title: 'Alice in Borderland'
     },
     child: {
-        id: '1',
-        title: 'Chapitre 1'
+        id: '81',
+        title: 'Chapitre 81'
     },
     entry: {
-        index: 1,
-        size: 927_539,
+        index: 0,
+        size: 488_240,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

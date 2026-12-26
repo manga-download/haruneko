@@ -47,7 +47,7 @@ export class Zing92Base extends DecoratableMangaScraper {
     private chapterParameterName = 'reading_chapter';
 
     public override async Initialize(): Promise<void> {
-        this.zingParams = await FetchWindowScript(new Request(this.URI), `new Promise(resolve => resolve({ nonce: zing['${this.nonceParameterName}'], apiURL: zing.ajax_url }));`, 500);
+        this.zingParams = await FetchWindowScript(new Request(this.URI), `new Promise(resolve => resolve({ nonce: zing['${this.nonceParameterName}'], apiURL: zing.ajax_url }));`, 1700);
     }
 
     protected WithNonceName(nonce: string): this {

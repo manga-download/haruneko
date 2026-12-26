@@ -15,8 +15,8 @@
     },
     "devDependencies": {
         "adm-zip": "0.6.1",
-        "electron": "45.4.1",
-        "plist": "5.1.2"
+        "electron": "45.8.2",
+        "plist": "5.2.2"
     },
     "scripts": {
         "check:ts": "tsc --noEmit --pretty",

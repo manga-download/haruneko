@@ -1,15 +1,17 @@
 import { Tags } from '../Tags';
 import icon from './SubManhwa.webp';
-import { DecoratableMangaScraper } from '../providers/MangaPlugin';
+import { Chapter, DecoratableMangaScraper, type Manga } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { FetchWindowScript } from '../platform/FetchProvider';
+import { FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
 
-@Common.MangaCSS(/^{origin}\/serie\/[^/]+$/, 'h1.manga-title-centered')
-@Common.MangasMultiPageCSS<HTMLAnchorElement>('a.manga-card', Common.PatternLinkGenerator('/biblioteca?page={page}'), 0, anchor => ({
-    id: anchor.pathname,
-    title: anchor.querySelector('div.manga-title').textContent.trim()
+@Common.MangaCSS<HTMLImageElement>(/^{origin}\/serie\/[^/]+$/, 'img.sr-cover', (img, uri) => ({
+    id: uri.pathname,
+    title: img.alt.trim(),
 }))
-@Common.ChaptersSinglePageCSS('div.chapter-card-item a.chapter-link')
+@Common.MangasMultiPageCSS<HTMLAnchorElement>('a.lib-card', Common.PatternLinkGenerator('/biblioteca?page={page}'), 0, anchor => ({
+    id: anchor.pathname,
+    title: anchor.querySelector('span.lib-title').textContent.trim()
+}))
 @Common.PagesSinglePageCSS('div#all img.img-responsive')
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
@@ -25,5 +27,22 @@ export default class extends DecoratableMangaScraper {
     public override async Initialize(): Promise<void> {
         //trigger Cloudflare at initialization
         return await FetchWindowScript(new Request(new URL('/biblioteca', this.URI)), '');
+    }
+
+    public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
+        const mangaid = await FetchWindowScript<string>(new Request(new URL(manga.Identifier, this.URI)), 'mangaId');
+        type This = typeof this;
+        return Array.fromAsync(async function* (this: This) {
+            for (let offset = 0, run = true; run;) {
+                const { html } = await FetchJSON<{ html: string }>(new Request(new URL(`./lista-capitulos/serie/${mangaid}?orden=desc&offset=${offset}&limit=200`, this.URI)));
+                const doc = new DOMParser().parseFromString(html, 'text/html');
+                const chapters = [...doc.querySelectorAll<HTMLAnchorElement>('a.lc-t')].map(anchor => {
+                    return new Chapter(this, manga, anchor.pathname, anchor.text.trim());
+                });
+                chapters.length > 0 ? yield* chapters : run = false;
+                offset += chapters.length;
+            }
+        }.call(this));
+
     }
 }

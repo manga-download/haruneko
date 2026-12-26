@@ -84,7 +84,6 @@ describe('FetchProvider', () => {
                 }
             });
             expect(actual).toStrictEqual({
-                cancel: false,
                 requestHeaders: {
                     'test-keep-header': 'http://local.host/x',
                 },
@@ -107,7 +106,6 @@ describe('FetchProvider', () => {
                 }
             });
             expect(actual).toStrictEqual({
-                cancel: false,
                 requestHeaders: {
                     'test-keep-header': '===',
                     'origin': 'https://manga.web/-',
@@ -127,7 +125,6 @@ describe('FetchProvider', () => {
                 }
             });
             expect(actual).toStrictEqual({
-                cancel: false,
                 requestHeaders: {
                     'cookie': 'x=3; o=7',
                 },
@@ -143,7 +140,6 @@ describe('FetchProvider', () => {
                 }
             });
             expect(actual).toStrictEqual({
-                cancel: false,
                 requestHeaders: {
                     'cookie': 'x=3; o=7',
                 },
@@ -160,7 +156,6 @@ describe('FetchProvider', () => {
                 }
             });
             expect(actual).toStrictEqual({
-                cancel: false,
                 requestHeaders: {
                     'cookie': 'x=3; o=11; _=27',
                 },
@@ -181,7 +176,6 @@ describe('FetchProvider', () => {
                 }
             });
             expect(actual).toStrictEqual({
-                cancel: false,
                 responseHeaders: {
                     'X-Link': [ '=' ],
                     'Test-Keep-Header': [ '===' ],

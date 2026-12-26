@@ -7,18 +7,18 @@ new TestFixture({
         title: 'MangaFire'
     },
     container: {
-        url: 'https://mangafire.to/title/qnlvj-vagabond22',
-        id: 'qnlvj',
+        url: 'https://mangafire.to/title/4mx-vagabondd',
+        id: '4mx',
         title: 'Vagabond',
         timeout: 10_000
     },
     child: {
-        id: 'chapters/7180211',
-        title: 'Ch. 25 (Colored Council) (official) (en)'
+        id: 'chapters/zjw40j',
+        title: 'Ch. 25 Chaos at the Yoshioka School (official) (en)'
     },
     entry: {
         index: 2,
-        size: 603_549,
+        size: 863_103,
         type: 'image/jpeg'
     }
 }).AssertWebsite();
@@ -30,18 +30,18 @@ new TestFixture({
         title: 'MangaFire'
     },
     container: {
-        url: 'https://mangafire.to/title/qnlvj-vagabond22',
-        id: 'qnlvj',
+        url: 'https://mangafire.to/title/4mx-vagabondd',
+        id: '4mx',
         title: 'Vagabond',
         timeout: 10_000
     },
     child: {
-        id: 'chapters/5872243',
+        id: 'chapters/j9315v',
         title: 'Ch. 25 吉岡騒然 (unofficial) (ja)'
     },
     entry: {
-        index: 2,
-        size: 676_379,
+        index: 0,
+        size: 289_836,
         type: 'image/jpeg'
     }
 }).AssertWebsite();
@@ -53,18 +53,18 @@ new TestFixture({
         title: 'MangaFire'
     },
     container: {
-        url: 'https://mangafire.to/title/qnlvj-vagabond22',
-        id: 'qnlvj',
+        url: 'https://mangafire.to/title/4mx-vagabondd',
+        id: '4mx',
         title: 'Vagabond',
         timeout: 10_000
     },
     child: {
-        id: 'volumes/233258',
+        id: 'volumes/dlrme',
         title: 'Vol. 10 (en)'
     },
     entry: {
         index: 2,
-        size: 566_057,
+        size: 691_617,
         type: 'image/jpeg'
     }
 }).AssertWebsite();
@@ -76,18 +76,18 @@ new TestFixture({
         title: 'MangaFire'
     },
     container: {
-        url: 'https://mangafire.to/title/qnlvj-vagabond22',
-        id: 'qnlvj',
+        url: 'https://mangafire.to/title/4mx-vagabondd',
+        id: '4mx',
         title: 'Vagabond',
         timeout: 10_000
     },
     child: {
-        id: 'volumes/152231',
+        id: 'volumes/mjz6q',
         title: 'Vol. 10 (ja)'
     },
     entry: {
         index: 2,
-        size: 797_915,
+        size: 112_036,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

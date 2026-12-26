@@ -12,7 +12,7 @@ new TestFixture({
     },
     child: {
         id: '/comics/nano-machine/chapter/270',
-        title: 'Chapter 270 90. Lightning Qi <2>',
+        title: 'Chapter 270 Lightning Qi (2)',
     },
     entry: {
         index: 1,
