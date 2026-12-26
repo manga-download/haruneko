@@ -128,7 +128,6 @@ export { default as DynastyScans } from './DynastyScans';
 export { default as EcchiDoujin } from './EcchiDoujin';
 export { default as EightComic } from './EightComic';
 export { default as EighteenComic } from './EighteenComic';
-export { default as EightMuses } from './EightMuses';
 export { default as EightMusesXXX } from './EightMusesXXX';
 export { default as ElderManga } from './ElderManga';
 export { default as ElevenToon } from './ElevenToon';
