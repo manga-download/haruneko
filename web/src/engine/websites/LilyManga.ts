@@ -4,8 +4,8 @@ import { DecoratableMangaScraper } from '../providers/MangaPlugin';
 import * as Madara from './decorators/WordPressMadara';
 import * as Common from './decorators/Common';
 
-@Madara.MangaCSS(/^{origin}\/ys\/[^/]+\/$/, 'div.post-title h1')
-@Madara.MangasMultiPageAJAX()
+@Madara.MangaCSS(/^{origin}\/comic\/[^/]+\/$/, 'div.post-title h1')
+@Madara.MangasMultiPageCSS(undefined, 0, '/ys/page/{page}/')
 @Madara.ChaptersSinglePageAJAXv2()
 @Madara.PagesSinglePageCSS()
 @Common.ImageAjax()

@@ -39,28 +39,32 @@ message ChapterGroup {
 message Chapter {
   optional uint32 id = 1;
   optional string title = 2;
+  optional Point points = 5;
+}
+
+message Point {
+	optional uint32 amount = 2;
 }
 
 // Page
-message MangaViewerRequest {
+message WebMangaViewerRequest {
   optional DeviceInfo deviceInfo = 1;
-  optional uint32 chapterId = 2;
-  optional bool useTicket = 3;
-  optional UserPoint consumePoint = 4;
-  optional ViewerMode viewerMode = 5; 
+  optional bool useTicket = 2;
+  optional UserPoint consumePoint = 3;
+  optional uint32 chapterId = 4;
 }
 
-message MangaViewerResponse {
-  repeated ViewerPage pages = 3;
+message WebMangaViewerResponse {
+  repeated ViewerData viewerData = 2;
+}
+
+message ViewerData {
+  repeated ViewerPage pages = 2;
 }
 
 message UserPoint {
   optional uint32 event = 1;
   optional uint32 paid = 2;
-}
-
-message ViewerMode {
-  optional uint32 imageQuality = 1;
 }
 
 message ViewerPage {

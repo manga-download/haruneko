@@ -6,12 +6,13 @@ new TestFixture({
         title: 'AstraToons'
     },
     container: {
-        url: 'https://new.astratoons.com/comics/o-neto-genial-do-rei-dos-agiotas',
-        id: '44',
-        title: 'O Neto Genial do Rei dos Agiotas'
+        url: 'https://astratoons.com/o-neto-genial-do-rei-dos-agiotas/',
+        id: '/o-neto-genial-do-rei-dos-agiotas/',
+        title: 'O Neto Genial do Rei dos Agiotas',
+        timeout: 10_000
     },
     child: {
-        id: '/comics/o-neto-genial-do-rei-dos-agiotas/capitulo/73',
+        id: '/manga/o-neto-genial-do-rei-dos-agiotas/capitulo/73/',
         title: 'Capítulo 73'
     },
     entry: {

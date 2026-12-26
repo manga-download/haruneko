@@ -1,15 +1,22 @@
 import { Tags } from '../Tags';
 import icon from './TheBullyProject.webp';
-import { DecoratableMangaScraper } from '../providers/MangaPlugin';
+import { Chapter, DecoratableMangaScraper, type Manga, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
+import { FetchNextJS } from '../platform/FetchProvider';
 
-@Common.MangaCSS(/^{origin}\/[^/]+$/, 'ol.sh-bc li:last-of-type')
-@Common.MangasMultiPageCSS('div.mc-body a.mc-title', Common.PatternLinkGenerator('/genres/all/{page}'), 0,)
-@Common.ChaptersSinglePageCSS<HTMLAnchorElement>('div#epList a.sh-ep', undefined, anchor => ({
-    id: anchor.pathname,
-    title: anchor.querySelector('h3.sh-ep-label').textContent.trim()
-}), true)
-@Common.PagesSinglePageJS('IMAGE_MAP.map(image => new URL(image, window.location.origin).href);', 500)
+type HydratedChapters = {
+    episodes: {
+        label: string;
+        href: string;
+    }[];
+};
+
+type HydratedPages = {
+    images: string[];
+};
+
+@Common.MangaCSS(/^{origin}\/[^/]+$/, 'nav.crumbs ol li:last-of-type')
+@Common.MangasMultiPageCSS('article h3.card__title a', Common.PatternLinkGenerator('/genres/all/{page}'))
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
@@ -19,5 +26,15 @@ export default class extends DecoratableMangaScraper {
 
     public override get Icon() {
         return icon;
+    }
+
+    public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
+        const { episodes } = await FetchNextJS<HydratedChapters>(new Request(new URL(manga.Identifier, this.URI)), data => 'episodes' in data);
+        return episodes.reverse().map(({ label, href }) => new Chapter(this, manga, href, `ตอนที่ ${label.trim()}`));
+    }
+
+    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const { images } = await FetchNextJS<HydratedPages>(new Request(new URL(chapter.Identifier, this.URI)), data => 'images' in data);
+        return images.map(image => new Page(this, chapter, new URL(image, this.URI)));
     }
 }

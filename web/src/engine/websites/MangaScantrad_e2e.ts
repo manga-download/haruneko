@@ -6,7 +6,7 @@ new TestFixture({
         title: 'Manga-Scantrad'
     },
     container: {
-        url: 'https://manga-scantrad.io/manga/martial-peak/',
+        url: 'https://manga-scantrad.com/manga/martial-peak/',
         id: JSON.stringify({ post: '3280', slug: '/manga/martial-peak/' }),
         title: 'Martial Peak'
     },

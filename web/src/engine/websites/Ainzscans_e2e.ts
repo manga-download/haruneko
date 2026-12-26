@@ -6,7 +6,7 @@ new TestFixture({
         title: 'Ainzscans'
     },
     container: {
-        url: 'https://v3.ainzscans01.com/comic/disastrous-necromancer',
+        url: 'https://v1.ainzscans.uk/comic/disastrous-necromancer',
         id: 'disastrous-necromancer',
         title: 'Disastrous Necromancer'
     },
@@ -16,7 +16,7 @@ new TestFixture({
     },
     entry: {
         index: 2,
-        size: 109_219,
+        size: 109_180,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

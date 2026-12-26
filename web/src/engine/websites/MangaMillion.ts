@@ -113,10 +113,10 @@ const chapterLanguageMap = new Map([
     ['he', Tags.Language.Hebrew],
     ['hi', Tags.Language.Hindi],
     ['hmn', Tags.Language.Hmong],
-    ['hr', Tags.Language.Croatian],
+    ['hr', Tags.Language.Croatian],*/
     ['hu', Tags.Language.Hungarian],
-    ['hy', Tags.Language.Armenian],*/
-    ['id', Tags.Language.Indonesian],
+    //['hy', Tags.Language.Armenian],
+    //['id', Tags.Language.Indonesian],
     //['ig', Tags.Language.Igbo],
     //['ilo', Tags.Language.Ilocano],
     //['is', Tags.Language.Icelandic],
