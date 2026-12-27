@@ -90,6 +90,38 @@ describe('Random', { repeats: 50 }, () => {
         });
     });
 
+    describe('Xoshiro128StarStar', () => {
+
+        it.each([
+            [[1, 2, 3, 4], [11520, 0, 5927040, 70819200, 2031721883, 1637235492, 1287239034, 3734860849]],
+            [[1, 0, 0, 0], [0, 5760, 5760, 2954880, 14745600, 4197258880, 1524706560, 1536491700]],
+            [[4294967295, 2147483648, 305419896, 3735928559], [576, 1717984802, 3132615403, 599565325, 4169512312, 4205070394, 4155982756, 3608066374]],
+        ])('Should generate expected numbers without modifying the seed', (values, expected) => {
+            const seed = new Uint32Array(values);
+            const prng = testee.Xoshiro128StarStar(seed);
+            const actual = Array.from({ length: expected.length }, () => prng.next().value);
+            expect(actual).toStrictEqual(expected);
+            expect(Array.from(seed)).toStrictEqual(values);
+        });
+
+        it('Should reject seeds without four values', () => {
+            expect(() => testee.Xoshiro128StarStar(new Uint32Array(3)).next()).toThrow();
+            expect(() => testee.Xoshiro128StarStar(new Uint32Array(5)).next()).toThrow();
+        });
+
+        it('Should reject an all-zero seed', () => {
+            expect(() => testee.Xoshiro128StarStar(new Uint32Array(4)).next()).toThrow();
+        });
+
+        it('Should preserve the Pixiv shuffle sequence after warm-up', () => {
+            const prng = testee.Xoshiro128StarStar(new Uint32Array([1, 2, 3, 4]));
+            for (let i = 0; i < 100; i++) prng.next();
+            const shuffle = FisherYates.WithModuloDerivation(prng);
+            expect(shuffle.Shuffle(0, 1, 2, 3, 4, 5)).toStrictEqual([5, 3, 2, 0, 1, 4]);
+            expect(shuffle.Shuffle(0, 1, 2, 3, 4, 5)).toStrictEqual([1, 3, 2, 4, 5, 0]);
+        });
+    });
+
     describe('Mulberry32', () => {
 
         it.each([

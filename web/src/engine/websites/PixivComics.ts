@@ -6,6 +6,7 @@ import type { Priority } from '../taskpool/TaskPool';
 import DeScramble from '../transformers/ImageDescrambler';
 import { GetHexFromBytes } from '../BufferEncoder';
 import { HashUTF8 } from '../Crypto';
+import { FisherYates, Xoshiro128StarStar } from '../Random';
 
 type APIResult<T> = {
     data: T;
@@ -31,8 +32,8 @@ type APIMangas = {
 
 type APIChapters = {
     episodes: {
-        readable: boolean;
-        episode: {
+        state: string;
+        episode?: {
             id: number;
             numbering_title: string;
             sub_title: string;
@@ -60,7 +61,7 @@ type APIPage = {
 
 export default class extends DecoratableMangaScraper {
 
-    private readonly apiURL = 'https://comic.pixiv.net/api/app/';
+    private readonly apiURL = `${this.URI.origin}/api/app/`;
 
     public constructor() {
         super('pixivcomics', `pixivコミック`, 'https://comic.pixiv.net', Tags.Language.Japanese, Tags.Media.Manga, Tags.Source.Official);
@@ -93,17 +94,11 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        type This = typeof this;
-        return Array.fromAsync(async function* (this: This) {
-            for (let page = 1, run = true; run; page++) {
-                const { episodes } = await this.FetchAPI<APIChapters>(`./works/${manga.Identifier}/episodes?page=${page}`);
-                const chapters = episodes.filter(({ readable }) => readable)
-                    .map(({ episode: { id, numbering_title: numberTitle, sub_title: subTitle } }) => {
-                        return new Chapter(this, manga, `${id}`, numberTitle + (!subTitle ? '' : ' - ' + subTitle));
-                    });
-                chapters.length > 0 ? yield* chapters : run = false;
-            }
-        }.call(this));
+        const { episodes } = await this.FetchAPI<APIChapters>(`./works/${manga.Identifier}/episodes/v2?order=desc`);
+        return episodes.filter(({ state, episode }) => state === 'readable' && !!episode)
+            .map(({ episode: { id, numbering_title: numberTitle, sub_title: subTitle } }) => {
+                return new Chapter(this, manga, `${id}`, numberTitle + (!subTitle ? '' : ' - ' + subTitle));
+            });
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
@@ -155,19 +150,15 @@ export default class extends DecoratableMangaScraper {
         const rowGroups = Math.ceil(height / rowSize);
         const columns = Math.floor(width / columnSize);
 
-        const shuffleTable = Array.from({ length: rowGroups }, () => Array.from({ length: columns }, (_, i) => i));
-        const seed = await HashUTF8('SHA-256', `${salt}${key}`);
-        const random = new PRNG(new Uint32Array(seed.buffer, 0, 4));
+        const hash = await HashUTF8('SHA-256', `${salt}${key}`);
+        const seed = new Uint32Array(hash.buffer, 0, 4);
+        // Xoshiro128** dont want an all zero seed, Pixiv use a fallback seed in that case.
+        const random = Xoshiro128StarStar(seed.every(value => value === 0) ? new Uint32Array([1, 0, 0, 0]) : seed);
 
-        for (let i = 0; i < 100; i++) random.Next();
+        for (let i = 0; i < 100; i++) random.next();
 
-        for (let rowGroup = 0; rowGroup < rowGroups; rowGroup++) {
-            const order = shuffleTable[rowGroup];
-            for (let i = columns - 1; i > 0; i--) {
-                const j = random.Next() % (i + 1);
-                [order[i], order[j]] = [order[j], order[i]];
-            }
-        }
+        const shuffle = FisherYates.WithModuloDerivation(random);
+        const shuffleTable = Array.from({ length: rowGroups }, () => shuffle.Shuffle(...Array.from({ length: columns }, (_, i) => i)));
 
         if (reverse) {
             for (let rowGroup = 0; rowGroup < rowGroups; rowGroup++) {
@@ -210,39 +201,5 @@ export default class extends DecoratableMangaScraper {
             }
         }
         return output;
-    }
-}
-
-//32 bit variant of xoroshiro128 PRNG
-class PRNG {
-
-    private readonly state = new Uint32Array(4);
-
-    public Next() {
-        const result = 9 * this.RotateLeft(5 * this.state[1] >>> 0, 7) >>> 0;
-        const temp = this.state[1] << 9 >>> 0;
-        this.state[2] = (this.state[2] ^ this.state[0]) >>> 0;
-        this.state[3] = (this.state[3] ^ this.state[1]) >>> 0;
-        this.state[1] = (this.state[1] ^ this.state[2]) >>> 0;
-        this.state[0] = (this.state[0] ^ this.state[3]) >>> 0;
-        this.state[2] = (this.state[2] ^ temp) >>> 0;
-        this.state[3] = this.RotateLeft(this.state[3], 11);
-        return result;
-    }
-
-    constructor(seed: Uint32Array) {
-        this.state = new Uint32Array(seed);
-
-        const allZeros =
-            this.state[0] === 0 &&
-            this.state[1] === 0 &&
-            this.state[2] === 0 &&
-            this.state[3] === 0;
-
-        if (allZeros) this.state[0] = 1;
-    }
-
-    private RotateLeft(value: number, shift: number) {
-        return (value << (shift %= 32) >>> 0 | value >>> 32 - shift) >>> 0;
     }
 }
