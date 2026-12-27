@@ -72,6 +72,25 @@ describe('FetchProvider', () => {
 
     describe('Fetch', () => {
 
+        it('Should query the full URL and preserve ordered session cookies', async () => {
+            const fixture = new TestFixture([
+                { name: 'id', value: 'api' },
+                { name: 'id', value: 'root' },
+                { name: 'empty', value: '' },
+            ]);
+            const testee = fixture.CreateTestee();
+            testee.Initialize({} as FeatureFlags);
+            const request = new Request('https://mangas.net/api/chapter?view=1');
+            const mockFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response());
+            try {
+                await testee.Fetch(request);
+                expect(fixture.MockIpcRenderer.invoke).toHaveBeenCalledWith(Channels.FetchProvider.GetSessionCookies, { url: request.url });
+                expect(request.headers.get('X-FetchAPI-Cookie')).toBe('id=api; id=root; empty=');
+            } finally {
+                mockFetch.mockRestore();
+            }
+        });
+
         it('Should passthru GET to native fetch', async () => {
             const fixture = new TestFixture();
             const testee = fixture.CreateTestee();

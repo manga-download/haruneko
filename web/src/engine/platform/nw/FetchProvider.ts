@@ -52,7 +52,7 @@ export default class FetchProviderNW extends FetchProvider {
 
     async Fetch(request: Request): Promise<Response> {
         // Include empty partition filter since the chrome bug-fix does not work: https://issues.chromium.org/issues/323924496
-        const cookies = await chrome.cookies.getAll({ url: new URL(request.url).origin, partitionKey: {} });
+        const cookies = await chrome.cookies.getAll({ url: request.url, partitionKey: {} });
         return super.FetchConcealed(request, cookies);
     }
 
