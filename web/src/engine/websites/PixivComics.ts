@@ -6,7 +6,7 @@ import type { Priority } from '../taskpool/TaskPool';
 import DeScramble from '../transformers/ImageDescrambler';
 import { GetHexFromBytes } from '../BufferEncoder';
 import { HashUTF8 } from '../Crypto';
-import { FisherYates, Xoshiro128StarStar } from '../Random';
+import { FisherYates } from '../Random';
 
 type APIResult<T> = {
     data: T;
@@ -58,6 +58,17 @@ type APIPage = {
     width: number;
     height: number;
 };
+
+/**
+ * Creates a PRNG based on the dual star Xoshiro algorithm (multiply-rotate-multiply) with the given 128-bit seed (4x 32-bit lanes) as initial state.
+ * When all lanes are `0` all consecutive values will also be `0`.
+ */
+function* XoshiroDualStar128(lane1: number, lane2: number, lane3: number, lane4: number) {
+    const rotate = (value: number, shift: number) => (value << shift | value >>> 32 - shift) >>> 0;
+    for (let temp = 0; true; temp = lane2 << 9 >>> 0, lane3 ^= lane1, lane4 ^= lane2, lane2 ^= lane3, lane1 ^= lane4, lane3 ^= temp, lane4 = rotate(lane4, 11)) {
+        yield 9 * rotate(5 * lane2 >>> 0, 7) >>> 0;
+    }
+}
 
 export default class extends DecoratableMangaScraper {
 
@@ -151,13 +162,12 @@ export default class extends DecoratableMangaScraper {
         const columns = Math.floor(width / columnSize);
 
         const hash = await HashUTF8('SHA-256', `${salt}${key}`);
-        const seed = new Uint32Array(hash.buffer, 0, 4);
-        // Xoshiro128** dont want an all zero seed, Pixiv use a fallback seed in that case.
-        const random = Xoshiro128StarStar(seed.every(value => value === 0) ? new Uint32Array([1, 0, 0, 0]) : seed);
+        const lanes = new Uint32Array(hash.buffer, 0, 4);
+        const prng = lanes.some(value => value !== 0) ? XoshiroDualStar128(lanes[0], lanes[1], lanes[2], lanes[3]) : XoshiroDualStar128(1, 0, 0, 0);
 
-        for (let i = 0; i < 100; i++) random.next();
+        for (let i = 0; i < 100; i++) prng.next();
 
-        const shuffle = FisherYates.WithModuloDerivation(random);
+        const shuffle = FisherYates.WithModuloDerivation(prng);
         const shuffleTable = Array.from({ length: rowGroups }, () => shuffle.Shuffle(...Array.from({ length: columns }, (_, i) => i)));
 
         if (reverse) {

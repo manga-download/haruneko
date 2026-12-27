@@ -48,33 +48,7 @@ export function* XorShift32(seed: number): IntegerPRNG {
 }
 
 /**
- * Creates a Xoshiro128** PRNG from four 32-bit state values.
- * The seed must not be all zero and is validated when the generator is first advanced.
- */
-export function* Xoshiro128StarStar(seed: Uint32Array): IntegerPRNG {
-    if (seed.length !== 4) {
-        throw new Error('Xoshiro128** requires four 32-bit seed values');
-    }
-    if (seed.every(value => value === 0)) {
-        throw new Error('Xoshiro128** requires a nonzero seed');
-    }
-    const state = new Uint32Array(seed);
-    const rotateLeft = (value: number, shift: number) => (value << shift | value >>> 32 - shift) >>> 0;
-    for (;;) {
-        const result = 9 * rotateLeft(5 * state[1] >>> 0, 7) >>> 0;
-        const temp = state[1] << 9 >>> 0;
-        state[2] ^= state[0];
-        state[3] ^= state[1];
-        state[1] ^= state[2];
-        state[0] ^= state[3];
-        state[2] ^= temp;
-        state[3] = rotateLeft(state[3], 11);
-        yield result;
-    }
-}
-
-/**
- * Creates a Mulberry32 PRNG
+ * Creates a PRNG based on the Mulberry32 algorithm with the given {@link seed} as initial state.
  */
 export function* Mulberry32(seed: number): IntegerPRNG {
     for (let state = seed >>> 0; ;) {
