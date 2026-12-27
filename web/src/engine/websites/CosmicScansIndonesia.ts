@@ -62,6 +62,7 @@ type UnsealedSession = {
 const cfTurnstileTokenName = crypto.randomUUID();
 const APIURL = 'https://cdncid.csmcscns.id/v1/';
 
+// TODO: Simplify ... e.g., split into 2 different detections per path
 AddAntiScrapingDetection(async invoke => invoke(`
     new Promise(async (resolve, reject) => {
         try {
