@@ -49,6 +49,6 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
         const { images } = await FetchNextJS<HydratedImages>(new Request(new URL(`/manga/${chapter.Parent.Identifier}/chapter/${chapter.Identifier}`, this.URI)), data => 'images' in data);
-        return images.map(({ link }) => new Page(this, chapter, new URL(link)));
+        return images.map(({ link }) => new Page(this, chapter, new URL(link), { Referer: this.URI.href }));
     }
 }
