@@ -11,12 +11,12 @@ new TestFixture({
         title: `A morning kiss at Tiffany's`
     },
     child: {
-        id: 'a-morning-kiss-at-tiffanys/6',
-        title: 'Bölüm 6'
+        id: '/manhwa/a-morning-kiss-at-tiffanys/6',
+        title: 'Bölüm 6',
     },
     entry: {
         index: 1,
-        size: 321_653,
-        type: 'image/jpeg'
+        size: 210_858,
+        type: 'image/webp'
     }
 }).AssertWebsite();
