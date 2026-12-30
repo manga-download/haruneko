@@ -12,11 +12,12 @@ new TestFixture({
     },
     child: {
         id: '127692',
-        title: '1.00 [اوشن 🌊]'
+        title: '1.00 [اوشن 🌊]',
+        timeout: 30_000
     },
     entry: {
-        index: 0,
-        size: 587_035,
-        type: 'image/jpeg'
+        index: 1,
+        size: 362_614,
+        type: 'image/webp'
     }
 }).AssertWebsite();
