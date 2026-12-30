@@ -24,7 +24,7 @@ type HydratedPages = {
     }[];
 };
 
-@Common.MangaCSS(/^{origin}\/series\/comic\/[^/]+$/, 'meta[property="og:title"]')
+@Common.MangaCSS(/^{origin}\/series\/comic\/[^/]+$/, 'div[data-series-heading-copy]')
 export class NovelDexTheme extends DecoratableMangaScraper {
 
     private readonly apiURL = `${this.URI.origin}/api/`;
