@@ -96,9 +96,6 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
         const request = new Request(new URL(chapter.Identifier, this.URI));
-            new Promise(resolve => {
-                const containers = document.body.querySelectorAll('div[data-reader-page-index]');
-                // TODO: Scroll will not work in NW when window is hidden
         const eventName = crypto.randomUUID();
         const { imgList, imgHeaders, data: { Gd1, data: { backBS3, storageInter2 } } } = await FetchWindowPreloadScript<ChapterData>(request, `
             JSON.parse = new Proxy(JSON.parse, {
