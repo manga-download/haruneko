@@ -282,7 +282,6 @@ export { default as LELManga } from './LELManga';
 export { default as LELScanVF } from './LELScanVF';
 export { default as LerHentais } from './LerHentais';
 export { default as LerMangas } from './LerMangas';
-export { default as LewdManhwa } from './LewdManhwa';
 export { default as LezhinDE } from './LezhinDE';
 export { default as LezhinES } from './LezhinES';
 export { default as LezhinFR } from './LezhinFR';
