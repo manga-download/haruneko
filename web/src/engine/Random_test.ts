@@ -81,11 +81,11 @@ describe('Random', { repeats: 50 }, () => {
     describe('XorShift32', () => {
 
         it.each([
-            [0, 3, [0, 0, 0]],
-            [3, 5, [811107, 201886211, 3025432647, 1909268553, 1833517003]],
-        ])('Should generate expected numbers', (seed, repetitions, expected) => {
+            [0, [0, 0, 0]],
+            [3, [811107, 201886211, 3025432647, 1909268553, 1833517003]],
+        ])('Should generate expected numbers', (seed, expected) => {
             const prng = testee.XorShift32(seed);
-            const actual = Array.from({ length: repetitions }, () => prng.next().value);
+            const actual = Array.from({ length: expected.length }, () => prng.next().value);
             expect(actual).toStrictEqual(expected);
         });
     });
@@ -105,13 +105,13 @@ describe('Random', { repeats: 50 }, () => {
     describe('LCG', () => {
 
         it.each([
-            [0, undefined, undefined, undefined, 3, [1013904223, 1196435762, 3519870697]],
-            [3, undefined, undefined, 2**16, 5, [9606, 16173, 5800, 2535, 32282]],
-            [3, undefined, undefined, undefined, 5, [1018897798, 2365144877, 3752335016, 3345418727, 1647017498]],
-            [3, 25214903917, 11, undefined, 5, [2630267730, 2974679040, 2453012480, 3304980480, 338034688]],
-        ])('Should generate expected numbers', (seed, multiplier, increment, modulo, repetitions, expected) => {
+            [0, undefined, undefined, undefined, [1013904223, 1196435762, 3519870697]],
+            [3, undefined, undefined, 2**16, [9606, 16173, 5800, 2535, 32282]],
+            [3, undefined, undefined, undefined, [1018897798, 2365144877, 3752335016, 3345418727, 1647017498]],
+            [3, 25214903917, 11, undefined, [2630267730, 2974679040, 2453012480, 3304980480, 338034688]],
+        ])('Should generate expected numbers', (seed, multiplier, increment, modulo, expected) => {
             const prng = testee.LCG(seed, multiplier, increment, modulo);
-            const actual = Array.from({ length: repetitions }, () => prng.next().value);
+            const actual = Array.from({ length: expected.length }, () => prng.next().value);
             expect(actual).toStrictEqual(expected);
         });
     });

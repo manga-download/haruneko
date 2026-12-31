@@ -11,8 +11,9 @@ new TestFixture({
         title: 'Tengoku Daimakyou'
     },
     child: {
-        id: '/manga/tengoku-daimakyou/ler/1',
-        title: 'Capítulo 1'
+        id: '/manga/tengoku-daimakyou/1',
+        title: 'Capítulo 1',
+        timeout: 30_000
     },
     entry: {
         index: 10,

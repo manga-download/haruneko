@@ -8,7 +8,7 @@ import { RateLimit } from '../taskpool/RateLimit';
 
 type APIChapters = Record<string, number>;
 
-@Common.MangaCSS<HTMLAnchorElement>(/^{origin}\/catalogue\/[^/]+\/scans\/[^/]+$/, 'main header h1 a')
+@Common.MangaCSS<HTMLAnchorElement>(/^{origin}\/catalogue\/[^/]+\/scans\/[^/]+$/, 'main a[data-slot="button"] div h1')
 @Common.MangasNotSupported() // TODO: Acquire Mangas (catalogue does not provide sub-variants such as original or colored)
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
@@ -29,7 +29,8 @@ export default class extends DecoratableMangaScraper {
             headers: { 'Sec-Fetch-Site': 'Same-Origin' },
         })), Priority.Normal);
         return Object.entries(chapters)
-            .filter(([ _, pageCount ]) => pageCount)
+            .filter(([_, pageCount]) => pageCount)
+            .sort(([chapterA], [chapterB]) => Number(chapterB) - Number(chapterA))
             .map(([ chapterNumber, pageCount ]) => new Chapter(this, manga, `/${mangaSlug}/${chapterNumber}/${pageCount}`, `Chapitre ${chapterNumber}`));
     }
 

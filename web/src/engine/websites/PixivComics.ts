@@ -6,6 +6,7 @@ import type { Priority } from '../taskpool/TaskPool';
 import DeScramble from '../transformers/ImageDescrambler';
 import { GetHexFromBytes } from '../BufferEncoder';
 import { HashUTF8 } from '../Crypto';
+import { FisherYates } from '../Random';
 
 type APIResult<T> = {
     data: T;
@@ -31,8 +32,8 @@ type APIMangas = {
 
 type APIChapters = {
     episodes: {
-        readable: boolean;
-        episode: {
+        state: string;
+        episode?: {
             id: number;
             numbering_title: string;
             sub_title: string;
@@ -58,9 +59,20 @@ type APIPage = {
     height: number;
 };
 
+/**
+ * Creates a PRNG based on the dual star Xoshiro algorithm (multiply-rotate-multiply) with the given 128-bit seed (4x 32-bit lanes) as initial state.
+ * When all lanes are `0` all consecutive values will also be `0`.
+ */
+function* XoshiroDualStar128(lane1: number, lane2: number, lane3: number, lane4: number) {
+    const rotate = (value: number, shift: number) => (value << shift | value >>> 32 - shift) >>> 0;
+    for (let temp = 0; true; temp = lane2 << 9 >>> 0, lane3 ^= lane1, lane4 ^= lane2, lane2 ^= lane3, lane1 ^= lane4, lane3 ^= temp, lane4 = rotate(lane4, 11)) {
+        yield 9 * rotate(5 * lane2 >>> 0, 7) >>> 0;
+    }
+}
+
 export default class extends DecoratableMangaScraper {
 
-    private readonly apiURL = 'https://comic.pixiv.net/api/app/';
+    private readonly apiURL = `${this.URI.origin}/api/app/`;
 
     public constructor() {
         super('pixivcomics', `pixivコミック`, 'https://comic.pixiv.net', Tags.Language.Japanese, Tags.Media.Manga, Tags.Source.Official);
@@ -93,17 +105,11 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        type This = typeof this;
-        return Array.fromAsync(async function* (this: This) {
-            for (let page = 1, run = true; run; page++) {
-                const { episodes } = await this.FetchAPI<APIChapters>(`./works/${manga.Identifier}/episodes?page=${page}`);
-                const chapters = episodes.filter(({ readable }) => readable)
-                    .map(({ episode: { id, numbering_title: numberTitle, sub_title: subTitle } }) => {
-                        return new Chapter(this, manga, `${id}`, numberTitle + (!subTitle ? '' : ' - ' + subTitle));
-                    });
-                chapters.length > 0 ? yield* chapters : run = false;
-            }
-        }.call(this));
+        const { episodes } = await this.FetchAPI<APIChapters>(`./works/${manga.Identifier}/episodes/v2?order=desc`);
+        return episodes.filter(({ state, episode }) => state === 'readable' && !!episode)
+            .map(({ episode: { id, numbering_title: numberTitle, sub_title: subTitle } }) => {
+                return new Chapter(this, manga, `${id}`, numberTitle + (!subTitle ? '' : ' - ' + subTitle));
+            });
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
@@ -155,19 +161,14 @@ export default class extends DecoratableMangaScraper {
         const rowGroups = Math.ceil(height / rowSize);
         const columns = Math.floor(width / columnSize);
 
-        const shuffleTable = Array.from({ length: rowGroups }, () => Array.from({ length: columns }, (_, i) => i));
-        const seed = await HashUTF8('SHA-256', `${salt}${key}`);
-        const random = new PRNG(new Uint32Array(seed.buffer, 0, 4));
+        const hash = await HashUTF8('SHA-256', `${salt}${key}`);
+        const lanes = new Uint32Array(hash.buffer, 0, 4);
+        const prng = lanes.some(value => value !== 0) ? XoshiroDualStar128(lanes[0], lanes[1], lanes[2], lanes[3]) : XoshiroDualStar128(1, 0, 0, 0);
 
-        for (let i = 0; i < 100; i++) random.Next();
+        for (let i = 0; i < 100; i++) prng.next();
 
-        for (let rowGroup = 0; rowGroup < rowGroups; rowGroup++) {
-            const order = shuffleTable[rowGroup];
-            for (let i = columns - 1; i > 0; i--) {
-                const j = random.Next() % (i + 1);
-                [order[i], order[j]] = [order[j], order[i]];
-            }
-        }
+        const shuffle = FisherYates.WithModuloDerivation(prng);
+        const shuffleTable = Array.from({ length: rowGroups }, () => shuffle.Shuffle(...Array.from({ length: columns }, (_, i) => i)));
 
         if (reverse) {
             for (let rowGroup = 0; rowGroup < rowGroups; rowGroup++) {
@@ -210,39 +211,5 @@ export default class extends DecoratableMangaScraper {
             }
         }
         return output;
-    }
-}
-
-//32 bit variant of xoroshiro128 PRNG
-class PRNG {
-
-    private readonly state = new Uint32Array(4);
-
-    public Next() {
-        const result = 9 * this.RotateLeft(5 * this.state[1] >>> 0, 7) >>> 0;
-        const temp = this.state[1] << 9 >>> 0;
-        this.state[2] = (this.state[2] ^ this.state[0]) >>> 0;
-        this.state[3] = (this.state[3] ^ this.state[1]) >>> 0;
-        this.state[1] = (this.state[1] ^ this.state[2]) >>> 0;
-        this.state[0] = (this.state[0] ^ this.state[3]) >>> 0;
-        this.state[2] = (this.state[2] ^ temp) >>> 0;
-        this.state[3] = this.RotateLeft(this.state[3], 11);
-        return result;
-    }
-
-    constructor(seed: Uint32Array) {
-        this.state = new Uint32Array(seed);
-
-        const allZeros =
-            this.state[0] === 0 &&
-            this.state[1] === 0 &&
-            this.state[2] === 0 &&
-            this.state[3] === 0;
-
-        if (allZeros) this.state[0] = 1;
-    }
-
-    private RotateLeft(value: number, shift: number) {
-        return (value << (shift %= 32) >>> 0 | value >>> 32 - shift) >>> 0;
     }
 }
