@@ -5,6 +5,7 @@ new TestFixture({
         id: 'taiyo',
         title: 'Taiyō',
     },
+    /* Mandatory login
     container: {
         url: 'https://taiyo.moe/media/c28bdb17-d560-44ab-9ddd-b0085aa5bdb1',
         id: 'c28bdb17-d560-44ab-9ddd-b0085aa5bdb1',
@@ -18,5 +19,5 @@ new TestFixture({
         index: 0,
         size: 825_731,
         type: 'image/jpeg'
-    }
+    }*/
 }).AssertWebsite();
