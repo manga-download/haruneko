@@ -29,7 +29,7 @@ export default class extends DecoratableMangaScraper {
     private readonly apiURL = `${this.URI.origin}/api/v2/`;
 
     public constructor() {
-        super('komikucom', 'Komiku.COM', 'https://01.komiku.asia', Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Indonesian);
+        super('komikucom', 'Komiku.COM', 'https://02.komiku.asia', Tags.Media.Manga, Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Indonesian);
     }
 
     public override get Icon() {
