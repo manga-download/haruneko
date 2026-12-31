@@ -4,6 +4,8 @@ import { Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from 
 import * as Common from './decorators/Common';
 import { FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
 
+// TODO : Remove support for this website as everything is behind $$
+
 type APIManga = {
     slug: string;
     title: string;
@@ -34,16 +36,19 @@ type SignParams = {
     signature: string;
 };
 
-@Common.MangaCSS(/^{origin}\/manga\/[^/]+$/, 'div.detail-info-section .detail-title', (el, uri) => ({ id: uri.pathname.split('/').at(-1), title: el.textContent.trim() }))
+@Common.MangaCSS(/^{origin}\/manga\/[^/]+$/, 'p.rb-migalha span', (el, uri) => ({
+    id: uri.pathname.split('/').at(-1),
+    title: el.textContent.trim()
+}))
 @Common.ImageAjax(true)
 export default class extends DecoratableMangaScraper {
 
-    private readonly apiURL = 'https://xodneo.site/api/v1/';
+    private readonly apiURL = 'https://loobyt.org/api/v1/';
     private readonly siteId = '00000000-0000-0000-0000-000000000003';
     private cachedSignaturesMap = new Map<string, SignParams>();
 
     public constructor() {
-        super('noxmanga', 'NoxManga', 'https://noxmangas.org', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Portuguese, Tags.Source.Aggregator, Tags.Accessibility.RegionLocked);
+        super('noxmanga', 'Wicomix', 'https://loobyt.org', Tags.Media.Manhwa, Tags.Media.Manhua, Tags.Language.Portuguese, Tags.Source.Aggregator, Tags.Accessibility.RegionLocked);
     }
 
     public override get Icon() {
@@ -63,7 +68,7 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
         const { chapters } = await this.FetchAPI<APIChapters>(`./comics/slug/${manga.Identifier}/chapters?per_page=10000&sort=newest`);
-        return chapters.map(({ number, title, id }) => new Chapter(this, manga, id, ['Capítulo', number, title ].joinTitleSegments()));
+        return chapters.map(({ number, id }) => new Chapter(this, manga, id, ['Capítulo', number ].joinTitleSegments()));
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
