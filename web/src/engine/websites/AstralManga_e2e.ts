@@ -11,12 +11,12 @@ new TestFixture({
         title: 'Wind Breaker'
     },
     child: {
-        id: 'd3d73cde-fd03-4e5a-adfc-19a06ad29d07',
+        id: 'ccdaf030-05ea-4a56-9e4b-31562fa665e3',
         title: 'Chapitre 66 Épisode spécial'
     },
     entry: {
-        index: 2,
-        size: 4_107_912,
+        index: 1,
+        size: 472_997,
         type: 'image/jpeg'
     }
 }).AssertWebsite();

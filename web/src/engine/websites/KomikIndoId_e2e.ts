@@ -6,7 +6,7 @@ new TestFixture({
         title: 'KomikIndoId'
     },
     container: {
-        url: 'https://komikindo.sh/komik/50kg-cinderella/',
+        url: 'https://s1.komikindo.ceo/komik/50kg-cinderella/',
         id: '/komik/50kg-cinderella/',
         title: '-50kg Cinderella'
     },

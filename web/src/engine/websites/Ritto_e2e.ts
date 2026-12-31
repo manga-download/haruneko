@@ -11,7 +11,7 @@ new TestFixture({
         title: 'Junket Bank'
     },
     child: {
-        id: '/obra/junket-bank/capitulo/capitulo-1',
+        id: '/obra/junket-bank/capitulo/capitulo-1?scan=asperuas-tradus',
         title: 'Cap. 1 Mafutsu Shin'
     },
     entry: {

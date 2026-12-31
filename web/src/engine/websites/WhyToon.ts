@@ -36,7 +36,7 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        const { episodes } = await FetchNextJS<HydratedManga>(new Request(new URL(manga.Identifier, this.URI)), data => 'contentSlug' in data);
+        const { episodes } = await FetchNextJS<HydratedManga>(new Request(new URL(manga.Identifier, this.URI)), data => 'episodes' in data);
         return episodes.reverse().map(({ no }) => new Chapter(this, manga, `${manga.Identifier}/${no}`, `ตอนที่ ${no}`));
     }
 

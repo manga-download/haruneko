@@ -2,7 +2,7 @@
 import icon from './SleptManga.webp';
 import { Chapter, DecoratableMangaScraper, type Manga, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { FetchNextJS, FetchJSON } from '../platform/FetchProvider';
+import { FetchNextJS, FetchWindowPreloadScript } from '../platform/FetchProvider';
 
 type HydratedChapters = {
     chapters: {
@@ -18,7 +18,7 @@ type APIPages = {
 
 @Common.MangaCSS(/^{origin}\/man(hw|hu|g)a\/[^/]+$/, 'meta[property="og:image:alt"]')
 @Common.MangasMultiPageCSS('div.panel-card div.grid h3 a:not([href*="/novel/"])', Common.PatternLinkGenerator('/browse?page={page}'))
-@Common.ImageAjax()
+@Common.ImageElement(true)
 export default class extends DecoratableMangaScraper {
 
     private readonly apiURL = `${this.URI.origin}/api/`;
@@ -35,16 +35,28 @@ export default class extends DecoratableMangaScraper {
         const { chapters } = await FetchNextJS<HydratedChapters>(new Request(new URL(manga.Identifier, this.URI)), data => 'chapters' in data);
         return chapters
             .sort((self, other) => other.number - self.number)
-            .map(({ number }) => new Chapter(this, manga, `${manga.Identifier.split('/').at(-1)}/${number}`, `Bölüm ${number}`));
+            .map(({ number }) => new Chapter(this, manga, `${manga.Identifier}/${number}`, `Bölüm ${number}`));
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
-        const { images } = await FetchJSON<APIPages>(new Request(new URL(`./chapters/${chapter.Identifier}/images`, this.apiURL), {
-            headers: {
-                'X-Api-Key': 'slept-flutter-xK9mP2wQ7vL4nJ8hB3cF6dR1',
-                'X-App-Version': '1.0.5'
-            }
-        }));
+        const eventName = crypto.randomUUID();
+        const { images } = await FetchWindowPreloadScript<APIPages>(new Request(new URL(chapter.Identifier, this.URI)), `
+            (() => {
+                Response.prototype.json = new Proxy(Response.prototype.json, {
+                    async apply(target, thisArg, args) {
+                        const result = await Reflect.apply(target, thisArg, args);
+                        if (result?.images && Array.isArray(result.images)) {
+                            setInterval(() => window.dispatchEvent(new CustomEvent('${eventName}', { detail: result })), 250);
+                        }
+                        return result;
+                    }
+                });
+            })();
+        `, `
+            new Promise(resolve => {
+                window.addEventListener('${eventName}', event => resolve(event.detail), { once: true });
+            });
+        `);
         return images.map(({ url }) => new Page(this, chapter, new URL(url, this.URI), { Referer: this.URI.href }));
     }
 }

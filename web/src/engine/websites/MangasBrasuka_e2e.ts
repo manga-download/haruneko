@@ -11,8 +11,9 @@ new TestFixture({
         title: 'Yotaka Futatabi'
     },
     child: {
-        id: '/manga/yotaka-futatabi/ler/1',
-        title: 'Capítulo 1'
+        id: '/manga/yotaka-futatabi/1',
+        title: 'Capítulo 1',
+        timeout: 30_000
     },
     entry: {
         index: 1,

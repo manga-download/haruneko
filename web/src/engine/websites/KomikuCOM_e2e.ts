@@ -6,7 +6,7 @@ new TestFixture({
         title: 'Komiku.COM'
     },
     container: {
-        url: 'https://01.komiku.asia/manga/my-wife-and-i-dominate-the-three-realms',
+        url: 'https://02.komiku.asia/manga/my-wife-and-i-dominate-the-three-realms',
         id: '173650',
         title: 'My Wife and I Dominate the Three Realms'
     },

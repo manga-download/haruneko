@@ -6,17 +6,17 @@ new TestFixture({
         title: 'Komiku'
     },
     container: {
-        url: 'https://komiku.org/manga/honyaku-no-sainou-de-ore-dake-ga-sekai-wo-kaihen-dekiru-ken/',
-        id: '/manga/honyaku-no-sainou-de-ore-dake-ga-sekai-wo-kaihen-dekiru-ken/',
+        url: 'https://komiku.to/manga/honyaku-no-sainou-de-ore-dake-ga-sekai-wo-kaihen-dekiru-ken',
+        id: 'honyaku-no-sainou-de-ore-dake-ga-sekai-wo-kaihen-dekiru-ken',
         title: '“Honyaku” no Sainou de Ore Dake ga Sekai wo Kaihen Dekiru Ken',
     },
     child: {
-        id: '/honyaku-no-sainou-de-ore-dake-ga-sekai-wo-kaihen-dekiru-ken-chapter-01/',
+        id: '1',
         title: 'Chapter 1'
     },
     entry: {
         index: 1,
-        size: 990_459,
-        type: 'image/png'
+        size: 345_882,
+        type: 'image/jpeg'
     }
 }).AssertWebsite();
