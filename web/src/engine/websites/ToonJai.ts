@@ -13,6 +13,13 @@ type HydratedManga = {
     }[];
 };
 
+type HydratedAdgate = {
+    adId: string;
+    day: string;
+    key: string;
+    remainingToday: number;
+};
+
 @Common.MangasMultiPageCSS<HTMLAnchorElement>('div.grid a.block:has(img)', Common.PatternLinkGenerator('/latest?page={page}'), 0, anchor => ({
     id: anchor.pathname.split('/').at(-1),
     title: anchor.querySelector('img').alt.replace(/^\u0E1B\u0E01/, '').trim()
@@ -42,11 +49,14 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const { day, key } = await FetchNextJS<HydratedAdgate>(new Request(new URL(`/content/${chapter.Parent.Identifier}/episode/${chapter.Identifier}`, this.URI)), data => 'remainingToday' in data);
+
         const response = await Fetch(new Request(new URL(`/content/${chapter.Parent.Identifier}/episode/${chapter.Identifier}`, this.URI), {
             method: 'POST',
             body: JSON.stringify([chapter.Parent.Identifier, parseFloat(chapter.Identifier)]),
             headers: {
-                'Next-Action': '60579585cf627287d6bb2527cf3e027b813c476593'
+                'Next-Action': '6082d3839d0e370ad303f949221d415c1620b55124',
+                'Cookie': `nd_ad_gate=${day}.${key}`
             }
         }));
         const lines = (await response.text()).split(/\r\n?|\n/).filter(line => line);
