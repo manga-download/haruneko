@@ -1,6 +1,7 @@
 import JSZip from 'jszip';
 import { MangaExporter } from './MangaExporter';
 import { SanitizeFileName } from '../StorageController';
+import { JoinPath } from '../platform/FileSystemProvider';
 
 export class ElectronicPublicationExporter extends MangaExporter {
 
@@ -178,7 +179,7 @@ export class ElectronicPublicationExporter extends MangaExporter {
         */
     }
 
-    public override async Export(sourceFileList: Map<number, string>, targetDirectory: FileSystemDirectoryHandle, chapterTitle: string, _mangaTitle?: string): Promise<void> {
+    public override async Export(sourceFileList: Map<number, string>, targetDirectory: string, chapterTitle: string, _mangaTitle?: string): Promise<void> {
 
         const zip = new JSZip();
         // FIXME: Cannot be extracted on MacOS when name is missing an file extension
@@ -214,9 +215,7 @@ export class ElectronicPublicationExporter extends MangaExporter {
         oebps.file('toc.xhtml', toc.serialize(), { compression: 'DEFLATE' });
         oebps.file('content.opf', opf.serialize(), { compression: 'DEFLATE' });
 
-        const file = await targetDirectory.getFileHandle(SanitizeFileName(chapterTitle + '.epub'), { create: true });
-        const stream = await file.createWritable();
-        await stream.write(await zip.generateAsync({ type: 'blob' }));
-        await stream.close();
+        const file = await JoinPath(targetDirectory, SanitizeFileName(chapterTitle + '.epub'));
+        await super.WriteBlob(file, await zip.generateAsync({ type: 'blob' }));
     }
 }

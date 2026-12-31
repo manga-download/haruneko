@@ -1,4 +1,5 @@
 import { type StorageController } from '../StorageController';
+import { WriteFile } from '../platform/FileSystemProvider';
 
 // See: https://developer.mozilla.org/en-US/docs/Web/Media/Formats/Image_types
 const mimeFileExtension = {
@@ -22,5 +23,9 @@ export abstract class MangaExporter {
         return { name, data };
     }
 
-    public abstract Export(sourceFileList: Map<number, string>, targetDirectory: FileSystemDirectoryHandle, chapterTitle: string, mangaTitle?: string): Promise<void>;
+    protected async WriteBlob(path: string, data: Blob): Promise<void> {
+        await WriteFile(path, new Uint8Array(await data.arrayBuffer()));
+    }
+
+    public abstract Export(sourceFileList: Map<number, string>, targetDirectory: string, chapterTitle: string, mangaTitle?: string): Promise<void>;
 }

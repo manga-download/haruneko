@@ -1,6 +1,7 @@
 import { FASTElement, type ExecutionContext, html, css, ref, observable, when, repeat } from '@microsoft/fast-element';
 import type { TextInput, Checkbox, Dropdown, Dialog } from '@fluentui/web-components';
 import type { FluentNumberField } from './FluentNumberField';
+import { PickDirectory } from '../../../engine/platform/FileSystemProvider';
 import { type ISetting, Text, Secret, Numeric, Check, Choice, Directory } from '../../../engine/SettingsManager';
 import { InteractiveFileContentProviderRegistration, type IInteractiveFileContentProvider } from '../services/InteractiveFileContentProvider';
 import { LocalizationProviderRegistration, type ILocalizationProvider } from '../services/LocalizationProvider';
@@ -52,7 +53,7 @@ function CreateChoiceTemplate(container: SettingsDialog/*, model: Choice*/) {
 }
 
 const templateDirectory = html<Directory>`
-    <fluent-text-input type="text" readonly id=${model => model.ID} value=${model => model.Value?.name}>
+    <fluent-text-input type="text" readonly id=${model => model.ID} value=${model => model.Value}>
         <fluent-button slot="end" icon-only size="small" appearance="transparent" :innerHTML=${() => IconFolder} @click=${(model, ctx: ExecutionContext<SettingsDialog>) => ctx.parent.SelectDirectory(model)}></fluent-button>
     </fluent-text-input>
 `;
@@ -100,16 +101,10 @@ export class SettingsDialog extends FASTElement {
     }
 
     public async SelectDirectory(directory: Directory): Promise<void> {
-        try {
-            const folder = await this.InteractiveFileContentProvider.PickDirectory(directory.Value ?? 'documents') ?? directory.Value;
-            this.shadowRoot.querySelector<HTMLInputElement>('#' + directory.ID).value = folder.name;
+        const folder = await PickDirectory(directory.Value ?? undefined);
+        if(folder) {
+            this.shadowRoot.querySelector<HTMLInputElement>('#' + directory.ID).value = folder;
             directory.Value = folder;
-        } catch (error) {
-            if (this.InteractiveFileContentProvider.IsAbortError(error)) {
-                return;
-            } else {
-                throw error;
-            }
         }
     }
 }
