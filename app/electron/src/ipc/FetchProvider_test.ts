@@ -31,7 +31,7 @@ class TestFixture {
         }
     };
 
-    constructor(cookies: CookieList = []) {
+    constructor(cookies: Array<{ name: string; value: string; path?: string }> = []) {
         this.MockWebContents.getURL.mockReturnValue(this.AppURL);
         this.MockWebContents.session.cookies.get.mockReturnValue(Promise.resolve(cookies));
 
@@ -45,6 +45,14 @@ class TestFixture {
 
     public static PrefixHeader(name: string = '') {
         return `X-FetchAPI-${name}`;
+    }
+
+    public async GetSessionCookies(filter: Electron.CookiesGetFilter): Promise<CookieList> {
+        const call = this.MockIPC.Handle.mock.calls.find(([channel]) => channel === Channels.FetchProvider.GetSessionCookies);
+        if (!call) throw new Error('GetSessionCookies handler was not registered');
+        const result = await call[1](filter);
+        expect(this.MockWebContents.session.cookies.get).toHaveBeenCalledWith(filter);
+        return result;
     }
 
     public async InvokeOnHeadersReceived(
@@ -68,6 +76,22 @@ describe('FetchProvider', () => {
             expect(fixture.MockIPC.Handle).toHaveBeenCalledTimes(2);
             expect(fixture.MockIPC.Handle).toHaveBeenCalledWith(Channels.FetchProvider.Initialize, expect.anything());
             expect(fixture.MockIPC.Handle).toHaveBeenCalledWith(Channels.FetchProvider.GetSessionCookies, expect.anything());
+        });
+    });
+
+    describe('GetSessionCookies', () => {
+
+        it('Should keep same-name cookies in longest-path order', async () => {
+            const fixture = new TestFixture([
+                { name: 'id', value: 'root', path: '/' },
+                { name: 'id', value: 'api', path: '/api' },
+                { name: 'id', value: 'api-second', path: '/api' },
+            ]);
+            expect(await fixture.GetSessionCookies({ url: 'https://mangas.net/api/chapter' })).toStrictEqual([
+                { name: 'id', value: 'api' },
+                { name: 'id', value: 'api-second' },
+                { name: 'id', value: 'root' },
+            ]);
         });
     });
 
@@ -157,9 +181,21 @@ describe('FetchProvider', () => {
             });
             expect(actual).toStrictEqual({
                 requestHeaders: {
-                    'cookie': 'x=3; o=11; _=27',
+                    'cookie': 'x=3; o=11; _=27; 0=',
                 },
             });
+        });
+
+        it('Should preserve duplicates in the preferred header without duplicating native cookies', async () => {
+            const fixture = new TestFixture();
+            const actual = await fixture.InvokeOnBeforeSendHeaders({
+                url: 'https://mangas.net/api/chapter',
+                requestHeaders: {
+                    'Cookie': 'id=api; id=root; native=1',
+                    'X-FetchAPI-Cookie': 'id=api; id=root; empty=',
+                }
+            });
+            expect(actual.requestHeaders).toStrictEqual({ cookie: 'native=1; id=api; id=root; empty=' });
         });
     });
 

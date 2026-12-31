@@ -123,6 +123,23 @@ describe('FetchProvider', () => {
         });
     });
 
+    describe('Cookie headers', () => {
+
+        it('Should preserve duplicate names and empty values while preferring concealed cookies', () => {
+            const fixture = new TestFixture();
+            const { onBeforeSendHeadersListener } = fixture.CreateTestee(true);
+            const actual = onBeforeSendHeadersListener(<chrome.webRequest.OnBeforeSendHeadersDetails>{
+                requestHeaders: [
+                    { name: 'Cookie', value: 'id=api; id=root; native=1' },
+                    { name: 'X-FetchAPI-Cookie', value: 'id=api; id=root; empty=' },
+                ],
+            });
+            expect(actual.requestHeaders).toStrictEqual([
+                { name: 'cookie', value: 'native=1; id=api; id=root; empty=' },
+            ]);
+        });
+    });
+
     describe('OnHeadersReceived', () => {
 
         it('Should ...', () => {
@@ -169,6 +186,31 @@ describe('FetchProvider', () => {
     });
 
     describe('Fetch', () => {
+
+        it('Should query the full URL and preserve ordered session cookies', async () => {
+            const fixture = new TestFixture([
+                { name: 'id', value: 'api' },
+                { name: 'id', value: 'root' },
+                { name: 'empty', value: '' },
+            ]);
+            const { instance: testee } = fixture.CreateTestee(true);
+            const request = new Request('https://mangas.net/api/chapter?view=1');
+            await testee.Fetch(request);
+            expect(fixture.chromeFake.cookies.getAll).toHaveBeenCalledWith({ url: request.url, partitionKey: {} });
+            expect(request.headers.get('X-FetchAPI-Cookie')).toBe('id=api; id=root; empty=');
+        });
+
+        it('Should let explicit cookies override all session cookies with the same name', async () => {
+            const fixture = new TestFixture([
+                { name: 'id', value: 'api' },
+                { name: 'id', value: 'root' },
+                { name: 'other', value: '1' },
+            ]);
+            const { instance: testee } = fixture.CreateTestee(true);
+            const request = new Request('https://mangas.net/api/chapter', { headers: { Cookie: 'id=custom; id=second' } });
+            await testee.Fetch(request);
+            expect(request.headers.get('X-FetchAPI-Cookie')).toBe('other=1; id=custom; id=second');
+        });
 
         it('Should passthru GET to native fetch', async () => {
             const fixture = new TestFixture();

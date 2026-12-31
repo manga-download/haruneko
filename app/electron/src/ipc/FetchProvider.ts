@@ -1,4 +1,5 @@
 import type { WebContents, BeforeSendResponse, HeadersReceivedResponse } from 'electron';
+import { MergeCookiesIntoHeader, ParseCookiesFromHeader } from '../../../../web/src/engine/platform/CookieHelper';
 import type { IPC } from './InterProcessCommunication';
 import { Channels } from './InterProcessCommunicationChannels';
 
@@ -28,31 +29,9 @@ export class FetchProvider {
 
     private async GetSessionCookies(filter: Electron.CookiesGetFilter) {
         // TODO: When filter by URL partioned cookies may not be found (e.g., cf_clearance)
-        return (await this.webContents.session.cookies.get(filter)).map(({ name, value }) => ({ name, value }));
-    }
-
-    private ParseCookiesFromHeader(cookies: string): CookieList {
-        return cookies
-            .split(';')
-            .filter(cookie => cookie.includes('='))
-            .map(cookie => {
-                const index = cookie.indexOf('=');
-                return {
-                    name: cookie.slice(0, index).trim(),
-                    value: cookie.slice(index + 1).trim()
-                };
-            })
-            .filter(({ name, value }) => name && value);
-    }
-
-    private MergeCookies(...cookieSets: CookieList[]): string {
-        const result: Record<string, string> = {};
-        for (const cookieSet of cookieSets) {
-            for (const { name, value } of cookieSet) {
-                if(name && value) result[name] = value;
-            }
-        }
-        return Object.entries(result).map(([ name, value ]) => `${name}=${value}`).join('; '); // TODO: Maybe use `encodeURIComponent(cookie.value)`
+        return (await this.webContents.session.cookies.get(filter))
+            .sort((left, right) => (right.path?.length ?? 0) - (left.path?.length ?? 0))
+            .map(({ name, value }) => ({ name, value }));
     }
 
     // TODO: Invoke via IPC in WEB
@@ -65,9 +44,9 @@ export class FetchProvider {
         const all: Array<[string, string | string[]]> = Object.entries(originalHeaders);
         const result = Object.fromEntries(all.filter(([name]) => !IsConcealed(name)).map(([name, value]) => [name.toLowerCase(), value]));
         const replacements = Object.fromEntries(all.filter(([name]) => IsConcealed(name)).map(([name, value]) => [GetRevealedHeaderName(name), value]));
-        replacements.cookie = this.MergeCookies(
-            this.ParseCookiesFromHeader(<string>result.cookie ?? ''),
-            this.ParseCookiesFromHeader(<string>replacements.cookie ?? ''),
+        replacements.cookie = MergeCookiesIntoHeader(
+            ParseCookiesFromHeader(<string>result.cookie ?? ''),
+            ParseCookiesFromHeader(<string>replacements.cookie ?? ''),
         );
 
         for (const name in replacements) {

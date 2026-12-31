@@ -9,15 +9,15 @@ export function ParseCookiesFromHeader(cookies: string): CookieList {
                 value: cookie.slice(index + 1).trim()
             };
         })
-        .filter(({ name, value }) => name && value);
+        .filter(({ name }) => name);
 }
 
 export function MergeCookiesIntoHeader(...cookieSets: CookieList[]): string {
-    const result: Record<string, string> = {};
+    let result: CookieList = [];
     for (const cookieSet of cookieSets) {
-        for (const { name, value } of cookieSet) {
-            if(name && value) result[name] = value;
-        }
+        const validCookies = cookieSet.filter(({ name }) => name);
+        const overriddenNames = new Set(validCookies.map(({ name }) => name));
+        result = result.filter(({ name }) => !overriddenNames.has(name)).concat(validCookies);
     }
-    return Object.entries(result).map(([ name, value ]) => `${name}=${value}`).join('; '); // TODO: Maybe use `encodeURIComponent(cookie.value)`
+    return result.map(({ name, value }) => `${name}=${value}`).join('; ');
 }
