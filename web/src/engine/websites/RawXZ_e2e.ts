@@ -1,19 +1,19 @@
 ﻿import { TestFixture } from '../../../test/WebsitesFixture';
 
-const mangaID = encodeURI('/manga/俺だけレベルアップな件-raw-free/');
+const mangaID = encodeURI('/manga/俺だけレベルアップな件-raw-free');
 new TestFixture({
     plugin: {
         id: 'rawxz',
-        title: 'RawKis'
+        title: 'RawXZ'
     },
     container: {
-        url: 'https://kissraw.com/manga/俺だけレベルアップな件-raw-free/',
-        id: mangaID,
+        url: 'https://rawxz.net/manga/俺だけレベルアップな件-raw-free/',
+        id: `${mangaID}/`,
         title: '俺だけレベルアップな件',
     },
     child: {
-        id: `${mangaID.toLowerCase()}chapter-184/`,
-        title: 'Ch. 184'
+        id: `${mangaID.toLowerCase()}-chapter-184/`,
+        title: '第184話'
     },
     entry: {
         index: 0,
