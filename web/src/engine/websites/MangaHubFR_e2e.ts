@@ -1,6 +1,6 @@
 ﻿import { TestFixture } from '../../../test/WebsitesFixture';
 
-new TestFixture( {
+new TestFixture({
     plugin: {
         id: 'mangahubfr',
         title: 'MangaHubFR'
@@ -12,11 +12,12 @@ new TestFixture( {
     },
     child: {
         id: '/manga/keikakuteki-pavlov-maker/chapitre-1/',
-        title: 'Chapitre 1'
+        title: 'Chapitre 1',
+        timeout: 20_000
     },
     entry: {
-        index: 0,
-        size: 1_483_210,
-        type: 'image/png'
+        index: 2,
+        size: 48_425,
+        type: 'image/jpeg'
     }
 }).AssertWebsite();

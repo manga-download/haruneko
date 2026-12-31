@@ -216,8 +216,44 @@ export abstract class FetchProvider {
         }
 
         const payload = this.#NextJSDecodeData(flightData);
+        const result = this.#ExtractValueNextJS<T>(payload, predicate);
+        if (result === undefined || !Array.isArray(payload)) return result;
 
-        return this.#ExtractValueNextJS<T>(payload, predicate);
+        return this.#ResolveNextJSReferences(result, payload) as T;
+    }
+
+    #ResolveNextJSReferences(result: JSONElement, records: JSONArray): JSONElement {
+        const references = new Map<string, { value: JSONElement; text: boolean }>();
+        for (const record of records) {
+            if (!record || typeof record !== 'object' || Array.isArray(record) || typeof record.key !== 'string') continue;
+            if (record.type === 'Data' && 'content' in record) {
+                references.set(record.key.toLowerCase(), { value: record.content, text: false });
+            } else if (record.type === 'Text' && typeof record.value === 'string') {
+                references.set(record.key.toLowerCase(), { value: record.value, text: true });
+            }
+        }
+
+        const resolve = (value: JSONElement, active: Set<string>): JSONElement => {
+            if (typeof value === 'string') {
+                if (value.startsWith('$$')) return value.slice(1);
+                if (!/^\$[\da-f]+$/i.test(value)) return value;
+                const key = value.slice(1).toLowerCase();
+                const reference = references.get(key);
+                if (!reference || active.has(key)) return value;
+                if (reference.text) return reference.value;
+                active.add(key);
+                const resolved = resolve(reference.value, active);
+                active.delete(key);
+                return resolved;
+            }
+            if (Array.isArray(value)) return value.map(item => resolve(item, active));
+            if (value && typeof value === 'object') {
+                return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, resolve(item, active)]));
+            }
+            return value;
+        };
+
+        return resolve(result, new Set());
     }
 
     #ExtractValueNextJS<T extends JSONElement>(payload: JSONElement, predicate: (data: JSONArray<JSONElement> | JSONObject<JSONElement>) => unknown): T {

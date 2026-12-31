@@ -9,11 +9,11 @@ new TestFixture({
     container: {
         url: 'https://yaoi.me/series/52254/black-blood',
         id: '/series/52254/black-blood',
-        title: 'Black Blood'
+        title: 'BLACK BLOOD'
     },
     child: {
         id: '/chapter/127673/4754160',
-        title: 'Act. 5 (en) [Kagane @ 18 pages]'
+        title: 'Ch.5: Act. 5 (en) [Kagane @ 18 pages]'
     },
     entry: {
         index: 0,
@@ -31,11 +31,11 @@ new TestFixture({
     container: {
         url: 'https://yaoi.me/series/52254/black-blood',
         id: '/series/52254/black-blood',
-        title: 'Black Blood'
+        title: 'BLACK BLOOD'
     },
     child: {
         id: '/chapter/3692/3164096',
-        title: 'Act. 5 (en) [MangaBall @ 18 pages]'
+        title: 'Ch.5: Act. 5 (en) [MangaBall @ 18 pages]'
     },
     entry: {
         index: 0,
@@ -53,11 +53,11 @@ new TestFixture({
     container: {
         url: 'https://yaoi.me/series/52254/black-blood',
         id: '/series/52254/black-blood',
-        title: 'Black Blood'
+        title: 'BLACK BLOOD'
     },
     child: {
         id: '/chapter/3692/3164095',
-        title: 'Act. 5 (en) [MangaBall @ 36 pages]'
+        title: 'Ch.5: Act. 5 (en) [MangaBall @ 36 pages]'
     },
     entry: {
         index: 0,

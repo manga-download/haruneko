@@ -6,18 +6,17 @@ new TestFixture({
         title: 'Luvyaa'
     },
     container: {
-        url: 'https://v6.luvyaa.co/todays-han-yoil-is-a-woman/',
-        id: '/todays-han-yoil-is-a-woman/',
-        title: `Today’s Han Yoil is a Woman`
+        url: 'https://v7.luvyaa.co/komik/GiYvUCD9JYgHpqXrDKS5',
+        id: 'GiYvUCD9JYgHpqXrDKS5',
+        title: `Today's Han Yoil is a Woman`
     },
     child: {
-        id: '/todays-han-yoil-is-a-woman-chapter-66/',
+        id: 'sQep2a4kvMuloPj5fCiR',
         title: 'Chapter 66',
-        timeout: 10_000
     },
     entry: {
-        index: 0,
-        size: 347_394,
-        type: 'image/webp'
+        index: 2,
+        size: 1_784_011,
+        type: 'image/png'
     }
 }).AssertWebsite();

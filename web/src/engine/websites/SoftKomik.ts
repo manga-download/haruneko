@@ -2,7 +2,7 @@ import { Tags } from '../Tags';
 import icon from './SoftKomik.webp';
 import * as Common from './decorators/Common';
 import { type Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from '../providers/MangaPlugin';
-import { FetchJSON, FetchWindowScript, FetchWindowPreloadScript } from '../platform/FetchProvider';
+import { FetchJSON, FetchWindowPreloadScript } from '../platform/FetchProvider';
 import { Delay } from '../BackgroundTimers';
 
 type APIMangas = {
@@ -10,6 +10,18 @@ type APIMangas = {
         title: string;
         title_slug: string;
     }[];
+};
+
+type ChapterData = {
+    imgList: string[];
+    imgHeaders: boolean;
+    data: {
+        Gd1?: boolean;
+        data: {
+            backBS3?: boolean;
+            storageInter2?: boolean;
+        };
+    };
 };
 
 type TokenData = {
@@ -60,8 +72,7 @@ class DRMProvider {
 @Common.ChaptersSinglePageJS(`[...document.querySelectorAll('div.chapter-list a')].map(anchor => ({ id: anchor.pathname, title: anchor.textContent.trim() }))`, 1500)
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
-
-    #drm: DRMProvider = new DRMProvider(this.URI, new URL('https://v2.softdevices.my.id/'));
+    #drm: DRMProvider = new DRMProvider(this.URI, new URL('https://v2.softkomik.org/'));
 
     public constructor() {
         super('softkomik', 'Softkomik', 'https://softkomik.app', Tags.Media.Manga, Tags.Media.Manhua, Tags.Media.Manhwa, Tags.Language.Indonesian, Tags.Source.Aggregator, Tags.Accessibility.RegionLocked);
@@ -75,7 +86,7 @@ export default class extends DecoratableMangaScraper {
         type This = typeof this;
         return Array.fromAsync(async function* (this: This) {
             for (let page = 1, run = true; run && page; page++) {
-                const { data } = await this.#drm.FetchSigned<APIMangas>(`./komik?sortBy=newKomik&limit=50&page=${page}`);
+                const { data } = await this.#drm.FetchSigned<APIMangas>(`./komik?sortBy=newKomik&limit=40&page=${page}`);
                 const mangas = data.map(({ title, title_slug: slug }) => new Manga(this, provider, slug, title.trim()));
                 mangas.length > 0 ? yield* mangas : run = false;
                 await Delay(1000);
@@ -85,17 +96,28 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
         const request = new Request(new URL(chapter.Identifier, this.URI));
-        const images = await FetchWindowScript<string[]>(request, `
-            new Promise(resolve => {
-                const containers = document.body.querySelectorAll('div[data-reader-page-index]');
-                // TODO: Scroll will not work in NW when window is hidden
-                setInterval(() => window.scrollBy({ top: 768, left: 0, behavior: 'instant' }), 25);
-                setInterval(async () => {
-                    const images = document.body.querySelectorAll('div[data-reader-page-index] img[src]:not([src=""])');
-                    if (images.length === containers.length) resolve([...images].map(({ src }) => src));
-                }, 250);
+        const eventName = crypto.randomUUID();
+        const { imgList, imgHeaders, data: { Gd1, data: { backBS3, storageInter2 } } } = await FetchWindowPreloadScript<ChapterData>(request, `
+            JSON.parse = new Proxy(JSON.parse, {
+                apply: function(target, thisArg, argArray) {
+                    const result = Reflect.apply(target, thisArg, argArray);
+                    if (result?.imgList) {
+                        setInterval(() => window.dispatchEvent(new CustomEvent('${eventName}', { detail: result })), 250);
+                    }
+                    return result;
+                }
             });
-        `, 2500);
-        return images.map(link => new Page(this, chapter, new URL(link), { Referer: request.url }));
+        `, `
+            new Promise(resolve => window.addEventListener('${eventName}', event => {
+                const { imgList, data } = event.detail;
+                resolve({ imgList, data, imgHeaders: window.__NEXT_DATA__.props.pageProps.imgHeaders });
+            }, { once: true }));
+        `);
+        const host = imgHeaders || storageInter2 && !backBS3 && !Gd1 ? 'https://image.komik.im/softkomik/' : 'https://psy1.komik.im/';
+        return imgList.map(path => {
+            const link = new URL(path.replace(/^\/+/, ''), host);
+            link.searchParams.set('id', 'T4Kmwztku');
+            return new Page(this, chapter, link, { Referer: this.URI.href });
+        });
     }
 }

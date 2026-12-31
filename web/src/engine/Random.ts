@@ -48,7 +48,7 @@ export function* XorShift32(seed: number): IntegerPRNG {
 }
 
 /**
- * Creates a Mulberry32 PRNG
+ * Creates a PRNG based on the Mulberry32 algorithm with the given {@link seed} as initial state.
  */
 export function* Mulberry32(seed: number): IntegerPRNG {
     for (let state = seed >>> 0; ;) {

@@ -2,8 +2,8 @@ import { Tags } from '../Tags';
 import icon from './WestManga.webp';
 import { Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
-import { GetBytesFromUTF8, GetHexFromBytes } from '../BufferEncoder';
-import { FetchJSON, FetchWindowScript } from '../platform/FetchProvider';
+import { FetchJSON } from '../platform/FetchProvider';
+import { Delay } from '../BackgroundTimers';
 
 type APIResult<T> = {
     data: T | null;
@@ -27,7 +27,7 @@ type APIPages = {
 
 type VisitToken = {
     token: string;
-    expires_at: number;
+    expiresAt: number;
 };
 
 function CleanTitle(title: string): string {
@@ -37,14 +37,8 @@ function CleanTitle(title: string): string {
 @Common.ImageAjax(true)
 export default class extends DecoratableMangaScraper {
 
-    #token: string = null;
     #visitToken: VisitToken = undefined;
-    private readonly api = {
-        url: `${this.URI.origin}/api/`,
-        nonce: 'wm-api-request',
-        accessKey: 'WM_WEB_FRONT_END',
-        secretKey: 'xxxoidj',
-    };
+    private readonly apiURL = `${this.URI.origin}/api/`;
 
     public constructor() {
         super('westmanga', 'WestManga', 'https://v1.westmanga.my', Tags.Media.Manga, Tags.Media.Manhua, Tags.Media.Manhwa, Tags.Language.Indonesian, Tags.Source.Aggregator);
@@ -52,11 +46,6 @@ export default class extends DecoratableMangaScraper {
 
     public override get Icon() {
         return icon;
-    }
-
-    public override async Initialize(): Promise<void> {
-        // TODO: Update the token whenever the user performs a login/logout through manual website interaction
-        this.#token = await FetchWindowScript<string>(new Request(this.URI), `localStorage.getItem('access_token') ?? 'Bearer HAHAHA Jones';`);
     }
 
     public override ValidateMangaURL(url: string): boolean {
@@ -72,6 +61,7 @@ export default class extends DecoratableMangaScraper {
         type This = typeof this;
         return Array.fromAsync(async function* (this: This) {
             for (let page = 1, run = true; run; page++) {
+                await Delay(500);
                 const { data } = await this.FetchAPI<APIManga[]>(`./contents?page=${page}`);
                 const mangas = data ? data.map(({ slug, title }) => new Manga(this, provider, slug, CleanTitle(title))) : [];
                 mangas.length > 0 ? yield* mangas : run = false;
@@ -86,28 +76,24 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
         const { data: { images } } = await this.FetchAPI<APIPages>(`./v/${chapter.Identifier}`);
-        return images.map(image => new Page(this, chapter, new URL(image, this.URI)));
+        return images.map(image => new Page(this, chapter, new URL(image, this.URI), { Referer: this.URI.href }));
     }
 
     private async FetchAPI<T extends JSONElement>(endpoint: string): Promise<APIResult<T>> {
-        if (!this.#visitToken || this.#visitToken?.expires_at > Date.now()) {
-            this.#visitToken = await FetchJSON<VisitToken>(new Request(new URL('./visit-token', this.api.url)));
+        if (!this.#visitToken || this.#visitToken.expiresAt <= Date.now()) {
+            const { token, expiresAt, expires_at } = await FetchJSON<{ token: string; expiresAt?: number; expires_at?: number }>(new Request(new URL('./visit-token', this.apiURL)));
+            const expiresAtValue = expiresAt ?? expires_at;
+            const expiresAtMs = expiresAtValue === undefined ? Number.MAX_SAFE_INTEGER : expiresAtValue < 1_000_000_000_000 ? expiresAtValue * 1000 : expiresAtValue;
+            this.#visitToken = { token, expiresAt: expiresAtMs };
         }
 
-        const url = new URL(endpoint, this.api.url);
-        const timestamp = `${Math.floor(Date.now() / 1000)}`;
-        const keyData = GetBytesFromUTF8([timestamp, 'GET', url.pathname, this.api.accessKey, this.api.secretKey].join(''));
-        const key = await crypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
-
-        const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, GetBytesFromUTF8(this.api.nonce)));
-        return FetchJSON<APIResult<T>>(new Request(url, {
+        return FetchJSON<APIResult<T>>(new Request(new URL(endpoint, this.apiURL), {
             headers: {
-                Authorization: `Bearer ${this.#token}`,
                 'Referer': this.URI.href,
-                'X-Wm-Request-Time': timestamp,
-                'X-Wm-Accses-Key': this.api.accessKey,
-                'X-Wm-Request-Signature': GetHexFromBytes(signature),
-                'X-WM-Visit': this.#visitToken.token
+                'X-WM-Visit': this.#visitToken.token,
+                'Sec-Fetch-Dest': 'empty',
+                'Sec-Fetch-Mode': 'cors',
+                'Sec-Fetch-Site': 'same-origin'
             }
         }));
     }

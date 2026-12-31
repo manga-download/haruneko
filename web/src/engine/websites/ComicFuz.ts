@@ -109,7 +109,6 @@ export default class extends DecoratableMangaScraper {
         const { chapters } = await this.FetchMangaDetail<APIChapters>(manga.Identifier);
         return chapters
             .map(({ chapters }) => chapters
-                .filter(({ points }) => !(points?.amount > 0))
                 .map(({ id, title }) => new Chapter(this, manga, `${id}`, title))).flat();
     }
 

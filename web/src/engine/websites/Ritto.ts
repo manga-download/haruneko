@@ -1,23 +1,29 @@
 import { Tags } from '../Tags';
 import icon from './Ritto.webp';
-import { DecoratableMangaScraper, type Manga, Chapter } from '../providers/MangaPlugin';
+import { DecoratableMangaScraper, type Manga, Chapter, Page } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { FetchNextJS } from '../platform/FetchProvider';
 
 type HydratedChapters = {
-    items: {
-        nombre: string;
-        tituloExtra: string;
-        href: string;
+    filas: {
+        n: string;
+        titulo: string;
+        versiones: {
+            href: string;
+            scan: string;
+        }[];
     }[];
 };
 
-@Common.MangaCSS(/^{origin}\/obra\/[^/]+$/, 'h1.rf-hero__title')
-@Common.MangasMultiPageCSS<HTMLAnchorElement>('div.app-card-grid-wide a.ritto-work-card', Common.PatternLinkGenerator('/catalogo?pagina={page}'), 0, anchor => ({
+type HydratedPages = {
+    paginas: string[];
+};
+
+@Common.MangaCSS(/^{origin}\/obra\/[^/]+$/, 'meta[property="og:title"]')
+@Common.MangasMultiPageCSS<HTMLAnchorElement>('a.v-obra', Common.PatternLinkGenerator('/catalogo?pagina={page}'), 0, anchor => ({
     id: anchor.pathname,
-    title: anchor.querySelector<HTMLImageElement>('img.object-cover').alt.trim()
+    title: anchor.querySelector('.v-obra-t').textContent.trim()
 }))
-@Common.PagesSinglePageCSS('img.reader-image')
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
@@ -30,7 +36,16 @@ export default class extends DecoratableMangaScraper {
     }
 
     public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
-        const { items } = await FetchNextJS<HydratedChapters>(new Request(new URL(manga.Identifier, this.URI)), data => 'items' in data);
-        return items.map(({ nombre, href, tituloExtra }) => new Chapter(this, manga, new URL(href, this.URI).pathname, [nombre, tituloExtra].joinTitleSegments()));
+        const { filas } = await FetchNextJS<HydratedChapters>(new Request(new URL(manga.Identifier, this.URI)), data => 'filas' in data);
+        return filas.reduce((accumulator: Chapter[], entry) => {
+            const chapters = entry.versiones.map(({ scan, href }) => new Chapter(this, manga, href, [`Cap. ${entry.n}`, entry.titulo, entry.versiones.length > 1 ? `[${scan}]` : undefined].joinTitleSegments()));
+            accumulator.push(...chapters);
+            return accumulator;
+        }, []);
+    }
+
+    public override async FetchPages(chapter: Chapter): Promise<Page[]> {
+        const { paginas } = await FetchNextJS<HydratedPages>(new Request(new URL(chapter.Identifier, this.URI)), data => 'paginas' in data);
+        return paginas.map(url => new Page(this, chapter, new URL(url, this.URI)));
     }
 }
