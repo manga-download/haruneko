@@ -5,7 +5,10 @@ import * as Madara from './decorators/WordPressMadara';
 import * as Common from './decorators/Common';
 
 @Madara.MangaCSS(/^{origin}\/series\/[^/]+\/$/, 'ol.breadcrumb li:last-of-type a')
-@Madara.MangasMultiPageCSS()
+@Common.MangasMultiPageCSS('div.mdap-card', Common.PatternLinkGenerator('/series/page/{page}/'), 0, element => ({
+    id: JSON.stringify({ post: element.dataset.postId, slug: element.querySelector<HTMLAnchorElement>('.post-title a').pathname }),
+    title: element.querySelector<HTMLAnchorElement>('.post-title a').textContent.trim()
+}))
 @Madara.ChaptersSinglePageAJAXv2()
 @Common.PagesSinglePageCSS<HTMLImageElement>('div.page-break > img', image => image.dataset.wpfcOriginalSrc || image.dataset.src ||image.src)
 @Common.ImageAjax()
