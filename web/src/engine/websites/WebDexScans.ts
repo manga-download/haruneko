@@ -1,6 +1,6 @@
 import { Tags } from '../Tags';
 import icon from './WebDexScans.webp';
-import { type Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from '../providers/MangaPlugin';
+import { Chapter, DecoratableMangaScraper, Manga, Page, type MangaPlugin } from '../providers/MangaPlugin';
 import * as Common from './decorators/Common';
 import { FetchJSON, FetchNextJS, FetchWindowScript } from '../platform/FetchProvider';
 
@@ -15,8 +15,14 @@ type HydratedPages = {
     }[];
 };
 
+type HydratedChapters = {
+    initialChapters: {
+        chapter_number: number;
+        slug: string;
+    }[];
+};
+
 @Common.MangaCSS(/^{origin}\/series\/[^/]+$/, 'meta[property="og:title"]')
-@Common.ChaptersSinglePageJS(`[...document.querySelectorAll('a.chapter-card')].map(anchor => ({ id: anchor.pathname, title : anchor.querySelector('.chapter-number').textContent.trim()}));`, 750)
 @Common.ImageAjax()
 export default class extends DecoratableMangaScraper {
 
@@ -46,6 +52,13 @@ export default class extends DecoratableMangaScraper {
                 mangas.length > 0 ? yield* mangas : run = false;
             }
         }.call(this));
+    }
+
+    public override async FetchChapters(manga: Manga): Promise<Chapter[]> {
+        const { initialChapters } = await FetchNextJS<HydratedChapters>(new Request(new URL(manga.Identifier, this.URI)), data => 'initialChapters' in data);
+        return initialChapters
+            .sort((self, other) => other.chapter_number - self.chapter_number)
+            .map(({ chapter_number: number, slug }) => new Chapter(this, manga, `${manga.Identifier}/${slug}`, `Chapter ${number}`));
     }
 
     public override async FetchPages(chapter: Chapter): Promise<Page[]> {
