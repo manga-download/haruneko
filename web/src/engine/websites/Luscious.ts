@@ -49,7 +49,7 @@ export default class extends DecoratableMangaScraper {
 
     public override async FetchManga(provider: MangaPlugin, url: string): Promise<Manga> {
         const mangaUrl = new URL(url);
-        const title = await FetchWindowScript<string>(new Request(mangaUrl), `document.querySelector('main h1[class*="album_page-module__albumHeading"]').textContent.trim();`, 1500);
+        const title = await FetchWindowScript<string>(new Request(mangaUrl), `document.querySelector('main h1[class*="album_page-module__albumTitle"]').textContent.trim();`, 1500);
         return new Manga(this, provider, mangaUrl.pathname.match(/_(\d+)\/?$/).at(1), title);
     }
 
