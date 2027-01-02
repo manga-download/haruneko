@@ -1,7 +1,12 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import react from '@vitejs/plugin-react';
-import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { svelte, vitePreprocess  } from '@sveltejs/vite-plugin-svelte';
+import {
+  optimizeComponents as svelteOptimizeComponents,
+  optimizeCss as svelteOptimizeCss,
+  optimizeImports as svelteOptimizeImports,
+} from "carbon-preprocess-svelte";
 
 const buildID = Date.now().toString(36).toUpperCase();
 
@@ -67,11 +72,14 @@ export default defineConfig({
     plugins: [
         vue(),
         react(),
+        svelteOptimizeComponents({ hydration: false }),
         svelte({
+            preprocess: [vitePreprocess(), svelteOptimizeImports()],
             onwarn: function(warning, handler) {
                 return warning.code.startsWith('a11y-') ? undefined : handler?.call(this, warning);
             }
         }),
+        svelteOptimizeCss(),
     ],
     publicDir: 'static',
     build: {
@@ -122,9 +130,11 @@ export default defineConfig({
         }
     },
     optimizeDeps: {
-        // TODO: once carbon-componenets-svelte v1 is released, check if svelte optimize has been improved
-        // carbon-components-svelte is large, prebundle
-        include: ['carbon-components-svelte'],
+        exclude: [
+            "carbon-components-svelte",
+            "carbon-icons-svelte",
+            "carbon-pictograms-svelte",
+        ],
     },
     server: {
         headers: {

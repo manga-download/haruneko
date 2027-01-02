@@ -26,6 +26,7 @@
         "@vscode/codicons": "0.0.46-24",
         "carbon-components-svelte": "0.114.12",
         "carbon-icons-svelte": "13.18.2",
+        "carbon-preprocess-svelte":"0.15.7",
         "fuse.js": "7.5.0",
         "lit": "3.3.3",
         "react": "19.3.1",
